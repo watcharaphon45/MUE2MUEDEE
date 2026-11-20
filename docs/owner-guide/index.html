@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>คู่มือการใช้งานระบบสำหรับเจ้าของร้าน | มือสองมือดี (MUE2MUEDEE)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="guide.css">
+  <script src="screens.js" defer></script>
+  <script src="lessons.js" defer></script>
+  <script src="guide.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">ข้ามไปยังเนื้อหาคู่มือ</a>
+
+  <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+  <div class="shell">
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="แถบเมนูคู่มือ">
+      <div class="brand-row">
+        <a class="brand" href="#start">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/>
+              <circle cx="12" cy="13" r="3.5"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>มือสองมือดี</strong>
+            <small>คู่มือเจ้าของร้าน (Owner)</small>
+          </span>
+        </a>
+        <button id="close-sidebar-btn" type="button" class="icon-btn close-sidebar-btn" aria-label="ปิดแถบเมนู">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="search-box">
+        <label class="sr-only" for="nav-search">ค้นหาเมนูหรือขั้นตอน</label>
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <path stroke-linecap="round" d="m20 20-3.5-3.5"/>
+        </svg>
+        <input id="nav-search" type="search" placeholder="ค้นหาเมนู เช่น POS, รับซื้อ, สติ๊กเกอร์..." autocomplete="off">
+      </div>
+
+      <nav id="navigation" class="nav-list" aria-label="สารบัญเมนูเจ้าของร้าน"></nav>
+
+      <div class="sidebar-note">
+        <span class="dot-online" aria-hidden="true"></span>
+        <span>ครอบคลุมทุกเมนูของเจ้าของร้านและทีมงานหน้าร้าน</span>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main id="content" class="main" tabindex="-1">
+      <!-- Mobile Topbar -->
+      <div class="mobile-bar">
+        <button id="mobile-menu-btn" type="button" class="mobile-menu-btn" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20" aria-hidden="true">
+            <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+          <span>เลือกเมนูคู่มือ</span>
+        </button>
+        <span class="mobile-brand">คู่มือเจ้าของร้าน · มือสองมือดี</span>
+      </div>
+
+      <!-- Page Intro Header -->
+      <header class="intro">
+        <div class="intro-inner">
+          <div class="intro-top">
+            <div class="intro-titles">
+              <div class="eyebrow-row">
+                <span id="page-group" class="eyebrow">เริ่มใช้งาน</span>
+                <span id="page-route" class="route-pill">/login</span>
+              </div>
+              <h1 id="page-title" tabindex="-1">เข้าสู่ระบบ &amp; แถบควบคุมหลัก</h1>
+              <p id="page-description" class="intro-desc"></p>
+            </div>
+            <div class="intro-actions">
+              <button id="btn-present" type="button" class="btn btn-present" title="เปิดโหมดสไลด์นำเสนอเต็มหน้าจอ">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>
+                </svg>
+                <span>โหมดสไลด์นำเสนอ</span>
+              </button>
+              <button id="btn-print" type="button" class="btn btn-secondary" title="พิมพ์คู่มือเป็นเอกสารหรือบันทึก PDF">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v6H6v-6Z"/>
+                </svg>
+                <span>พิมพ์คู่มือ</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Workflow Task Tabs -->
+          <div id="topic-tabs" class="topic-tabs" role="tablist" aria-label="งานในเมนูนี้"></div>
+        </div>
+      </header>
+
+      <div class="content">
+        <noscript>
+          <p class="noscript-msg">กรุณาเปิดใช้งาน JavaScript ในเบราว์เซอร์เพื่อรับชมสไลด์แนะนำการใช้งานแบบภาพเคลื่อนไหว</p>
+        </noscript>
+
+        <!-- Interactive Animated Slide Deck -->
+        <section id="slide-deck" class="slide-deck" aria-label="สไลด์สอนการใช้งานแบบภาพเคลื่อนไหว">
+          <div class="deck-head">
+            <div class="deck-head-left">
+              <h2 id="lesson-title"></h2>
+              <span id="autoplay-status" class="autoplay-badge" hidden>กำลังเล่นอัตโนมัติ</span>
+            </div>
+            <div class="deck-head-right">
+              <span id="step-count" class="step-count">ขั้นตอน 1 / 1</span>
+              <button id="btn-exit-present" type="button" class="btn btn-exit-present" title="ออกจากโหมดนำเสนอ (Esc)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
+                </svg>
+                <span>ปิดนำเสนอ (Esc)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress + Autoplay Timer Track -->
+          <div id="progress-track" class="progress-track" aria-hidden="true">
+            <div id="progress-fill" class="progress-fill"></div>
+            <div id="autoplay-bar" class="autoplay-bar"></div>
+          </div>
+
+          <!-- Two-Column Slide Stage -->
+          <div id="slide-stage-body" class="slide-body">
+            <!-- Left: Step Instruction Card -->
+            <div class="instruction-pane" aria-live="polite" aria-atomic="true">
+              <div class="step-meta">
+                <span id="step-badge" class="step-badge">ขั้นตอนที่ 1</span>
+                <span id="action-type-chip" class="action-chip">กดปุ่ม</span>
+              </div>
+              <h3 id="action" class="step-headline"></h3>
+              <p id="instruction" class="step-desc"></p>
+
+              <div id="step-tip" class="step-tip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M9.1 9a3 3 0 1 1 5.8 1c0 2-3 2-3 4"/>
+                  <circle cx="12" cy="12" r="9"/>
+                </svg>
+                <span id="step-tip-text"></span>
+              </div>
+
+              <p class="interactive-hint">
+                <span class="hint-pulse" aria-hidden="true"></span>
+                <span>คลิกที่กรอบสีฟ้ากระพริบในหน้าจอจำลอง เพื่อทดลองกดไปขั้นถัดไปได้เลย</span>
+              </p>
+            </div>
+
+            <!-- Right: Animated Mock Screen Viewport -->
+            <div class="demo-column">
+              <div class="demo-chrome">
+                <div class="chrome-dots" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <span id="screen-label" class="screen-label">หน้าจอระบบ</span>
+                <button id="btn-replay" type="button" class="replay-btn" title="เล่นแอนิเมชันชี้ปุ่มซ้ำ (ปุ่ม R)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/>
+                  </svg>
+                  <span>เล่นซ้ำ</span>
+                </button>
+              </div>
+
+              <div id="screen-stage" class="screen-stage">
+                <div id="mock-screen" class="mock-screen"></div>
+
+                <!-- Animated Pointer, Click Ripple & Floating Callout -->
+                <div id="click-ripple" class="click-ripple" aria-hidden="true"></div>
+                <div id="guide-cursor" class="guide-cursor" aria-hidden="true">
+                  <svg viewBox="0 0 28 32" width="28" height="32" fill="none">
+                    <path d="M4 2.5L23.5 16.5L14.2 18.2L18.5 27.5L14.5 29.2L10.3 20.1L4.2 25.5V2.5Z" fill="#0f172a" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div id="target-callout" class="target-callout" aria-hidden="true">1</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls Footer -->
+          <div class="deck-controls">
+            <div class="controls-left">
+              <button id="btn-prev" type="button" class="btn btn-secondary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6"/>
+                </svg>
+                <span>ย้อนกลับ</span>
+              </button>
+              <button id="btn-autoplay" type="button" class="btn btn-soft">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15" aria-hidden="true">
+                  <path d="M8 5v14l11-7z"/>
+                </svg>
+                <span>เล่นอัตโนมัติ</span>
+              </button>
+              <button id="btn-speed" type="button" class="btn btn-ghost" title="ปรับความเร็วในการเล่นสไลด์อัตโนมัติ">
+                ความเร็ว: ปกติ
+              </button>
+            </div>
+
+            <div id="slide-dots" class="slide-dots" aria-label="ตัวเลือกสไลด์"></div>
+
+            <div class="controls-right">
+              <button id="btn-present-bar" type="button" class="btn btn-ghost" title="ขยายเต็มจอเพื่อนำเสนอ">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>
+                </svg>
+                <span>เต็มจอ</span>
+              </button>
+              <button id="btn-next" type="button" class="btn btn-primary">
+                <span>ถัดไป</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="present-shortcuts">
+            <span>คีย์ลัดนำเสนอ:</span>
+            <kbd>←</kbd><kbd>→</kbd> เปลี่ยนสไลด์
+            <kbd>Space</kbd> เล่น/หยุดอัตโนมัติ
+            <kbd>R</kbd> เล่นแอนิเมชันซ้ำ
+            <kbd>Esc</kbd> ออก
+          </div>
+        </section>
+
+        <!-- Step-by-Step Summary Checklist -->
+        <section class="outline-section" aria-labelledby="outline-title">
+          <div class="outline-head">
+            <h2 id="outline-title">สรุปขั้นตอนทั้งหมดในงานนี้</h2>
+            <span class="outline-sub">คลิกที่ขั้นตอนเพื่อกระโดดไปยังสไลด์นั้นทันที</span>
+          </div>
+          <ol id="step-list" class="step-list"></ol>
+        </section>
+
+        <!-- Sequential Menu Navigation Footer -->
+        <nav id="menu-pager" class="menu-pager" aria-label="เปลี่ยนเมนูคู่มือ"></nav>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
