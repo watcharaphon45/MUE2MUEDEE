@@ -26,7 +26,7 @@
         <div class="form-grid">
           <div class="col-span-2">
             <app-select
-              label="เลือกรุ่นสินค้ามาสเตอร์ *"
+              label="เลือกรุ่นสินค้ามาสเตอร์"
               placeholder="-- ค้นหาและเลือกรุ่นกล้อง/เลนส์ --"
               [options]="productOptions()"
               formControlName="productId"
@@ -50,14 +50,14 @@
           </div>
 
           <app-textbox
-            label="Serial Number ประจำตัวเครื่อง *"
+            label="Serial Number ประจำตัวเครื่อง"
             placeholder="เช่น 3859201"
             formControlName="serialNumber"
             [errorMessage]="form.controls.serialNumber.touched && form.controls.serialNumber.errors?.['required'] ? 'กรุณาระบุ Serial Number' : ''"
           ></app-textbox>
 
           <app-select
-            label="เกรดสภาพสินค้า *"
+            label="เกรดสภาพสินค้า"
             placeholder="-- เลือกเกรดสภาพ --"
             [options]="gradeOptions()"
             formControlName="conditionGradeId"
@@ -131,7 +131,7 @@
         <div class="form-grid">
           <app-number
             currency
-            label="ราคารับซื้อเข้า (Purchase Cost) *"
+            label="ราคารับซื้อเข้า (Purchase Cost)"
             placeholder="0.00"
             formControlName="purchaseCost"
             [errorMessage]="form.controls.purchaseCost.touched && form.controls.purchaseCost.errors?.['required'] ? 'กรุณาระบุราคารับซื้อ' : ''"
@@ -147,7 +147,7 @@
           <div class="col-span-2">
             <app-number
               currency
-              label="ราคาตั้งขายหน้าร้าน (Selling Price) *"
+              label="ราคาตั้งขายหน้าร้าน (Selling Price)"
               placeholder="0.00"
               formControlName="sellingPrice"
               [errorMessage]="form.controls.sellingPrice.touched && form.controls.sellingPrice.errors?.['required'] ? 'กรุณาระบุราคาตั้งขาย' : ''"

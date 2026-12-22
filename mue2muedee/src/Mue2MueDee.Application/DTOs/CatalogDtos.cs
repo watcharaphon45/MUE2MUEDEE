@@ -1,3 +1,5 @@
+using Mue2MueDee.Domain.Enums;
+
 namespace Mue2MueDee.Application.DTOs;
 
 public record PublicStoreInfoDto(
@@ -68,3 +70,12 @@ public record PublicCatalogResponse(
     int CurrentPage,
     int TotalPages
 );
+
+public record TrackStorefrontVisitRequest(
+    StorefrontEventType EventType = StorefrontEventType.StoreView,
+    Guid? InventoryItemId = null,
+    string? Referrer = null,
+    string? ContactChannel = null
+);
+
+public record TrackStorefrontVisitResult(bool Recorded);

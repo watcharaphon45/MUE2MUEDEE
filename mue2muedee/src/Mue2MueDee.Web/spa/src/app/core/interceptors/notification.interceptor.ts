@@ -3,8 +3,12 @@ import { inject } from '@angular/core';
 import { tap } from 'rxjs';
 import { NotificationService } from '../notifications/notification.service';
 import { ApiResponse } from '../models/api-response.model';
+import { SILENT_HTTP_REQUEST } from '../http/http-context';
 
 export const notificationInterceptor: HttpInterceptorFn = (request, next) => {
+  if (request.context.get(SILENT_HTTP_REQUEST)) {
+    return next(request);
+  }
   const notifications = inject(NotificationService);
   const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
   const path = new URL(request.url, 'http://application.local').pathname;

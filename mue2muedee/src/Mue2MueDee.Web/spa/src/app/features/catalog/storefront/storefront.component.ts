@@ -18,6 +18,7 @@ export class StorefrontComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly storeCode = signal<string>('');
+  private trackedStoreCode: string | null = null;
   readonly searchQuery = signal<string>('');
   readonly selectedBrandId = signal<string>('');
   readonly selectedCategoryId = signal<string>('');
@@ -49,6 +50,7 @@ export class StorefrontComponent implements OnInit {
       const code = params.get('storeCode');
       if (code) {
         this.storeCode.set(code);
+        this.trackedStoreCode = null;
         this.loadCatalog();
       }
     });
@@ -66,7 +68,18 @@ export class StorefrontComponent implements OnInit {
       sortBy: this.sortBy(),
       page,
       pageSize: this.tablePageSize()
-    }).subscribe();
+    }).subscribe({
+      next: () => {
+        if (this.trackedStoreCode !== code) {
+          this.trackedStoreCode = code;
+          this.catalogService.trackVisit(code, {
+            eventType: 'StoreView',
+            referrer: typeof document !== 'undefined' && document.referrer ? document.referrer : undefined
+          });
+        }
+      },
+      error: () => {}
+    });
   }
 
   onSearchSubmit(): void {
@@ -90,6 +103,10 @@ export class StorefrontComponent implements OnInit {
     this.selectedItem.set(item);
     this.activeImageIndex.set(0);
     this.showImageLightbox.set(false);
+    this.catalogService.trackVisit(this.storeCode(), {
+      eventType: 'ItemView',
+      inventoryItemId: item.id
+    });
   }
 
   closeItemDetail(): void {
@@ -138,6 +155,7 @@ export class StorefrontComponent implements OnInit {
     }
     this.copiedMessage.set(false);
     this.isInquireModalOpen.set(true);
+    this.trackContactClick('Inquiry', item?.id ?? this.selectedItem()?.id);
   }
 
   closeInquireModal(): void {
@@ -146,6 +164,15 @@ export class StorefrontComponent implements OnInit {
 
   openContactStoreModal(): void {
     this.isContactStoreModalOpen.set(true);
+    this.trackContactClick('StoreModal');
+  }
+
+  trackContactClick(channel: string, itemId?: string): void {
+    this.catalogService.trackVisit(this.storeCode(), {
+      eventType: 'ContactClick',
+      inventoryItemId: itemId,
+      contactChannel: channel
+    });
   }
 
   closeContactStoreModal(): void {

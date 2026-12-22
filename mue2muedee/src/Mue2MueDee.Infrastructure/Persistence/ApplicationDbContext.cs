@@ -47,6 +47,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<SaleItem> SaleItems => Set<SaleItem>();
     public DbSet<SalePayment> SalePayments => Set<SalePayment>();
     public DbSet<StickerTemplate> StickerTemplates => Set<StickerTemplate>();
+    public DbSet<StorefrontVisit> StorefrontVisits => Set<StorefrontVisit>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -156,7 +157,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
             }
 
             // Create Audit Log for non-audit entities
-            if (entry.Entity is not AuditLog && entry.Entity is not RefreshToken &&
+            if (entry.Entity is not AuditLog && entry.Entity is not RefreshToken && entry.Entity is not StorefrontVisit &&
                 (entry.State == EntityState.Added || entry.State == EntityState.Modified || entry.State == EntityState.Deleted))
             {
                 var audit = new AuditLog

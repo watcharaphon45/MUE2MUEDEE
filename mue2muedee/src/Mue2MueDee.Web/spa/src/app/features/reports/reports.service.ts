@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap, map, catchError, of } from 'rxjs';
 import { ApiResponse } from '../../core/models/api-response.model';
-import { SalesReport, SalesReportQuery, StockAgingReport } from './reports.models';
+import { SalesReport, SalesReportQuery, StockAgingReport, StorefrontAnalyticsReport } from './reports.models';
 
 @Injectable({
   providedIn: 'root'
@@ -13,6 +13,7 @@ export class ReportsService {
 
   readonly salesReport = signal<SalesReport | null>(null);
   readonly stockAgingReport = signal<StockAgingReport | null>(null);
+  readonly storefrontReport = signal<StorefrontAnalyticsReport | null>(null);
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -58,6 +59,30 @@ export class ReportsService {
         },
         error: (err) => {
           this.errorMessage.set(err?.error?.message || 'ไม่สามารถโหลดรายงานอายุสต็อกได้');
+          this.loading.set(false);
+        }
+      }),
+      catchError(() => of(null))
+    );
+  }
+
+  loadStorefrontReport(startDate?: string, endDate?: string): Observable<StorefrontAnalyticsReport | null> {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    let params = new HttpParams();
+    if (startDate) params = params.set('startDate', startDate);
+    if (endDate) params = params.set('endDate', endDate);
+
+    return this.http.get<ApiResponse<StorefrontAnalyticsReport>>(`${this.baseUrl}/storefront`, { params }).pipe(
+      map(res => res.data),
+      tap({
+        next: (data) => {
+          this.storefrontReport.set(data);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.errorMessage.set(err?.error?.message || 'ไม่สามารถโหลดสถิติผู้เข้าชมหน้าร้านได้');
           this.loading.set(false);
         }
       }),

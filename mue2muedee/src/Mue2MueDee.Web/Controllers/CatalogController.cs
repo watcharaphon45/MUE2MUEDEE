@@ -50,4 +50,26 @@ public class CatalogController : ApiControllerBase
         var item = await _catalogService.GetCatalogItemDetailAsync(storeCode, id, ct);
         return Success(item, "ดึงข้อมูลสินค้าสำเร็จ");
     }
+
+    [HttpPost("{storeCode}/track")]
+    [ProducesResponseType(typeof(ApiResponse<TrackStorefrontVisitResult>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> TrackVisit(
+        [FromRoute] string storeCode,
+        [FromBody] TrackStorefrontVisitRequest? request,
+        CancellationToken ct)
+    {
+        var forwardedFor = Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        var clientIp = !string.IsNullOrWhiteSpace(forwardedFor)
+            ? forwardedFor.Split(',')[0].Trim()
+            : HttpContext.Connection.RemoteIpAddress?.ToString();
+        var userAgent = Request.Headers.UserAgent.FirstOrDefault();
+        var result = await _catalogService.TrackVisitAsync(
+            storeCode,
+            request ?? new TrackStorefrontVisitRequest(),
+            clientIp,
+            userAgent,
+            Request.Host.Host,
+            ct);
+        return Success(result, "บันทึกสถิติการเข้าชมสำเร็จ");
+    }
 }

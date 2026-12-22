@@ -2012,6 +2012,66 @@ namespace Mue2MueDee.Infrastructure.Persistence.Migrations
                     b.ToTable("stores", (string)null);
                 });
 
+            modelBuilder.Entity("Mue2MueDee.Domain.Entities.StorefrontVisit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContactChannel")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("contact_channel");
+
+                    b.Property<int>("EventType")
+                        .HasColumnType("integer")
+                        .HasColumnName("event_type");
+
+                    b.Property<Guid?>("InventoryItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inventory_item_id");
+
+                    b.Property<string>("ReferrerSource")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("referrer_source");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<DateTimeOffset>("VisitedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("visited_at");
+
+                    b.Property<string>("VisitorHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("visitor_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_storefront_visits");
+
+                    b.HasIndex("InventoryItemId")
+                        .HasDatabaseName("ix_storefront_visits_inventory_item_id");
+
+                    b.HasIndex("StoreId", "VisitedAt")
+                        .HasDatabaseName("ix_storefront_visits_store_id_visited_at");
+
+                    b.HasIndex("StoreId", "EventType", "VisitedAt")
+                        .HasDatabaseName("ix_storefront_visits_store_id_event_type_visited_at");
+
+                    b.HasIndex("StoreId", "InventoryItemId", "EventType")
+                        .HasDatabaseName("ix_storefront_visits_store_id_inventory_item_id_event_type");
+
+                    b.HasIndex("StoreId", "EventType", "VisitorHash", "VisitedAt")
+                        .HasDatabaseName("ix_storefront_visits_store_id_event_type_visitor_hash_visited_");
+
+                    b.ToTable("storefront_visits", (string)null);
+                });
+
             modelBuilder.Entity("Mue2MueDee.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2587,6 +2647,26 @@ namespace Mue2MueDee.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_movements_stores_store_id");
+
+                    b.Navigation("InventoryItem");
+
+                    b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("Mue2MueDee.Domain.Entities.StorefrontVisit", b =>
+                {
+                    b.HasOne("Mue2MueDee.Domain.Entities.InventoryItem", "InventoryItem")
+                        .WithMany()
+                        .HasForeignKey("InventoryItemId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_storefront_visits_inventory_items_inventory_item_id");
+
+                    b.HasOne("Mue2MueDee.Domain.Entities.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_storefront_visits_stores_store_id");
 
                     b.Navigation("InventoryItem");
 

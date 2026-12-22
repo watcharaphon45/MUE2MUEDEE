@@ -191,7 +191,6 @@
 
 .data-table {
   width: 100%;
-  min-width: 800px;
   border-collapse: collapse;
   text-align: left;
   font-size: 0.875rem;
@@ -272,22 +271,7 @@
 .items-preview {
   font-size: 0.75rem;
   color: #6b7280;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-:host .app-table-scroll > table.data-table :is(th, td).purchase-number {
-  min-width: 10rem;
-}
-
-:host .app-table-scroll > table.data-table :is(th, td).purchase-customer {
-  min-width: 15rem;
-  max-width: 22rem;
-}
-
-:host .app-table-scroll > table.data-table :is(th, td).purchase-items {
-  min-width: 17rem;
-  max-width: 24rem;
+  white-space: nowrap;
 }
 
 .load-error {

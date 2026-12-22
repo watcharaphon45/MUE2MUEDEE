@@ -2,7 +2,7 @@
   <!-- Label -->
   @if (label) {
     <label [attr.for]="fieldId" class="block text-xs font-medium text-slate-600 truncate max-w-full">
-      {{ label }}
+      {{ displayLabel }}
       @if (isRequired) {
         <span class="text-rose-600 font-bold ml-0.5">*</span>
       }

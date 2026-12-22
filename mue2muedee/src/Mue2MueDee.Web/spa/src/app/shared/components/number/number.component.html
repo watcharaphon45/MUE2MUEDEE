@@ -1,7 +1,7 @@
 <div class="space-y-1.5">
   @if (label) {
     <label [attr.for]="fieldId" class="block text-xs font-medium text-slate-600">
-      {{ label }}
+      {{ displayLabel }}
       @if (isRequired) {
         <span class="text-rose-600 font-bold">*</span>
       }
@@ -19,14 +19,14 @@
       </span>
     }
 
-    <input [id]="fieldId" [attr.aria-invalid]="!!validationMessage" [attr.aria-describedby]="validationMessage ? errorId : null" [attr.aria-required]="isRequired"
+    <input #inputEl [id]="fieldId" [attr.aria-invalid]="!!validationMessage" [attr.aria-describedby]="validationMessage ? errorId : null" [attr.aria-required]="isRequired"
       type="text"
       inputmode="decimal"
       [value]="displayValue"
       [placeholder]="placeholder || (isCurrencyMode ? '0.00' : '0')"
       [disabled]="disabled"
       (input)="onInput($event)"
-      (focus)="onFocus()"
+      (focus)="onFocus($event)"
       (blur)="onBlur()"
       [ngClass]="{
         'pl-8': isCurrencyMode,

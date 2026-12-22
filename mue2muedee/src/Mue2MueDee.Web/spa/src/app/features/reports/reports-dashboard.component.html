@@ -26,6 +26,13 @@
         <span class="material-icons-outlined text-sm">hourglass_bottom</span>
         <span>อายุสต็อก & เงินจม (Aging)</span>
       </button>
+
+      <button (click)="setTab('storefront')" 
+              class="px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-2"
+              [ngClass]="activeTab() === 'storefront' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30' : 'text-slate-500 hover:text-indigo-700'">
+        <span class="material-icons-outlined text-sm">visibility</span>
+        <span>ผู้เข้าชมหน้าร้าน</span>
+      </button>
     </div>
   </div>
 
@@ -517,6 +524,261 @@
           </div>
           <app-table-pagination #agingPager [items]="getFilteredAgingItems()" label="อายุสต็อก"></app-table-pagination>
         </div>
+      </div>
+    </div>
+  }
+
+  <!-- TAB 3: STOREFRONT TRAFFIC ANALYTICS -->
+  @if (activeTab() === 'storefront') {
+    <div class="space-y-6">
+      <!-- Period Selector & Custom Filter Bar -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-medium text-slate-500 mr-1">ช่วงเวลา:</span>
+
+          <button (click)="applyPeriod('today')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                  [ngClass]="selectedPeriod() === 'today' ? 'bg-indigo-600 text-white font-semibold' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'">
+            วันนี้
+          </button>
+
+          <button (click)="applyPeriod('week')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                  [ngClass]="selectedPeriod() === 'week' ? 'bg-indigo-600 text-white font-semibold' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'">
+            7 วันล่าสุด
+          </button>
+
+          <button (click)="applyPeriod('month')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                  [ngClass]="selectedPeriod() === 'month' ? 'bg-indigo-600 text-white font-semibold' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'">
+            เดือนนี้
+          </button>
+
+          <button (click)="applyPeriod('last30')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                  [ngClass]="selectedPeriod() === 'last30' ? 'bg-indigo-600 text-white font-semibold' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'">
+            30 วันล่าสุด
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="w-40 sm:w-44">
+            <app-datepicker
+              [(ngModel)]="startDateInput"
+              (dateChange)="onCustomDateChange()"
+              placeholder="จากวันที่"
+              [maxDate]="endDateInput"
+              [rangeStartDate]="startDateInput"
+              [rangeEndDate]="endDateInput"
+            ></app-datepicker>
+          </div>
+
+          <span class="text-slate-400 font-medium px-0.5">ถึง</span>
+
+          <div class="w-40 sm:w-44">
+            <app-datepicker
+              [(ngModel)]="endDateInput"
+              (dateChange)="onCustomDateChange()"
+              placeholder="ถึงวันที่"
+              [minDate]="startDateInput"
+              [rangeStartDate]="startDateInput"
+              [rangeEndDate]="endDateInput"
+            ></app-datepicker>
+          </div>
+
+          <button type="button" (click)="refreshStorefront()"
+                  class="px-3.5 h-[38px] rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
+            <span class="material-icons-outlined text-sm">refresh</span>
+            <span>อัปเดต</span>
+          </button>
+        </div>
+      </div>
+
+      @if (reportsService.storefrontReport()?.summary; as st) {
+        <!-- Fixed Window Summary Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-xl px-4 py-3 flex items-center justify-between">
+            <span class="text-indigo-700 font-medium">วันนี้</span>
+            <span class="font-bold text-indigo-900 font-mono">{{ st.todayViews | number }} ครั้ง ({{ st.todayUniqueVisitors | number }} คน)</span>
+          </div>
+          <div class="bg-sky-50/70 border border-sky-200/80 rounded-xl px-4 py-3 flex items-center justify-between">
+            <span class="text-sky-700 font-medium">7 วันล่าสุด</span>
+            <span class="font-bold text-sky-900 font-mono">{{ st.last7DaysViews | number }} ครั้ง ({{ st.last7DaysUniqueVisitors | number }} คน)</span>
+          </div>
+          <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-4 py-3 flex items-center justify-between">
+            <span class="text-emerald-700 font-medium">30 วันล่าสุด</span>
+            <span class="font-bold text-emerald-900 font-mono">{{ st.last30DaysViews | number }} ครั้ง ({{ st.last30DaysUniqueVisitors | number }} คน)</span>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 flex items-center justify-between">
+            <span class="text-slate-600 font-medium">ทั้งหมดสะสม</span>
+            <span class="font-bold text-slate-800 font-mono">{{ st.totalViews | number }} ครั้ง ({{ st.totalUniqueVisitors | number }} คน)</span>
+          </div>
+        </div>
+
+        <!-- Period KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between text-slate-500 text-xs mb-2">
+              <span>ยอดเข้าชมหน้าร้าน (ช่วงที่เลือก)</span>
+              <span class="material-icons-outlined text-indigo-500 text-lg">visibility</span>
+            </div>
+            <div class="text-3xl font-black text-indigo-700">{{ st.periodStoreViews | number }}</div>
+            <div class="text-[11px] text-slate-500 mt-1">นับเมื่อเปิดหน้าร้าน (กันรีเฟรชซ้ำ 15 นาที)</div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between text-slate-500 text-xs mb-2">
+              <span>ผู้เข้าชมไม่ซ้ำ (Unique Visitors)</span>
+              <span class="material-icons-outlined text-sky-500 text-lg">group</span>
+            </div>
+            <div class="text-3xl font-black text-sky-700">{{ st.periodUniqueVisitors | number }}</div>
+            <div class="text-[11px] text-slate-500 mt-1">นับแบบไม่เก็บข้อมูลส่วนบุคคล (Hash รายวัน)</div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between text-slate-500 text-xs mb-2">
+              <span>ยอดคลิกดูรายละเอียดสินค้า</span>
+              <span class="material-icons-outlined text-emerald-500 text-lg">photo_camera</span>
+            </div>
+            <div class="text-3xl font-black text-emerald-700">{{ st.periodItemViews | number }}</div>
+            <div class="text-[11px] text-slate-500 mt-1">จำนวนครั้งที่ลูกค้ากดเปิดดูสินค้า</div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between text-slate-500 text-xs mb-2">
+              <span>ยอดคลิกติดต่อร้าน / สอบถาม</span>
+              <span class="material-icons-outlined text-amber-500 text-lg">chat</span>
+            </div>
+            <div class="text-3xl font-black text-amber-600">{{ st.periodContactClicks | number }}</div>
+            <div class="text-[11px] text-slate-500 mt-1">กดโทร, Facebook, ติดต่อร้าน หรือสอบถามสินค้า</div>
+          </div>
+        </div>
+      }
+
+      <!-- Daily Trend & Referrer Source Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <span class="material-icons-outlined text-indigo-600 text-base">bar_chart</span>
+            <span>สถิติการเข้าชมรายวัน</span>
+          </h3>
+          @if ((reportsService.storefrontReport()?.dailyTrend?.length ?? 0) > 0) {
+            <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+              @for (day of reportsService.storefrontReport()?.dailyTrend ?? []; track day.dateString) {
+                <div class="grid grid-cols-[88px_1fr_auto] items-center gap-3 text-xs">
+                  <span class="font-mono text-slate-600">{{ day.dateString }}</span>
+                  <div class="h-5 bg-slate-100 rounded-lg overflow-hidden">
+                    <div
+                      class="h-full bg-gradient-to-r from-indigo-500 to-sky-500 rounded-lg transition-all"
+                      [style.width.%]="(day.storeViews / getMaxDailyStoreViews()) * 100"
+                    ></div>
+                  </div>
+                  <span class="font-mono text-slate-700 whitespace-nowrap">
+                    <strong>{{ day.storeViews | number }}</strong> วิว • {{ day.uniqueVisitors | number }} คน
+                  </span>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="py-10 text-center text-xs text-slate-400">ยังไม่มีข้อมูลการเข้าชมในช่วงเวลานี้</div>
+          }
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <span class="material-icons-outlined text-sky-600 text-base">share</span>
+            <span>ช่องทางที่มาของผู้เข้าชม</span>
+          </h3>
+          @if ((reportsService.storefrontReport()?.referrerBreakdown?.length ?? 0) > 0) {
+            <div class="space-y-3">
+              @for (ref of reportsService.storefrontReport()?.referrerBreakdown ?? []; track ref.source) {
+                <div class="space-y-1 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-medium text-slate-700">{{ ref.source }}</span>
+                    <span class="font-mono text-slate-600">{{ ref.viewCount | number }} ({{ ref.percentage }}%)</span>
+                  </div>
+                  <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-sky-500 rounded-full" [style.width.%]="ref.percentage"></div>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="py-10 text-center text-xs text-slate-400">ยังไม่มีข้อมูลแหล่งที่มาในช่วงเวลานี้</div>
+          }
+        </div>
+      </div>
+
+      <!-- Top Viewed Items Table -->
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">สินค้าที่มีผู้เข้าชมสูงสุด (Top Viewed Items)</h3>
+            <p class="text-[11px] text-slate-500">วิเคราะห์สินค้าที่ลูกค้าสนใจคลิกดูและกดสอบถามในช่วงเวลาที่เลือก</p>
+          </div>
+          <span class="text-xs font-mono text-slate-500">{{ reportsService.storefrontReport()?.topViewedItems?.length ?? 0 }} รายการ</span>
+        </div>
+
+        <div class="app-table-scroll">
+          <table class="app-table w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+              <tr>
+                <th class="table-code py-3 px-3">SKU</th>
+                <th class="table-text py-3 px-3">สินค้า</th>
+                <th class="table-money py-3 px-3 text-right">ราคาขาย</th>
+                <th class="table-compact py-3 px-3 text-center">สถานะ</th>
+                <th class="table-number py-3 px-3 text-center">เข้าชม (ครั้ง)</th>
+                <th class="table-number py-3 px-3 text-center">ผู้ชมไม่ซ้ำ (คน)</th>
+                <th class="table-number py-3 px-3 text-center">กดสอบถาม (ครั้ง)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @if ((reportsService.storefrontReport()?.topViewedItems?.length ?? 0) > 0) {
+                @for (item of topItemsPager.pagedItems(); track item.inventoryItemId) {
+                  <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="table-code py-3 px-3 font-mono font-bold text-sky-600">
+                      <a [routerLink]="['/inventory', item.inventoryItemId]" class="hover:underline">{{ item.sku }}</a>
+                    </td>
+                    <td class="table-text py-3 px-3">
+                      <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
+                          @if (item.imageUrl) {
+                            <img [src]="item.imageUrl" [alt]="item.modelName" class="w-full h-full object-cover" />
+                          } @else {
+                            <span class="material-icons-outlined text-slate-400 text-sm">photo_camera</span>
+                          }
+                        </div>
+                        <span class="font-medium text-slate-800">{{ item.brandName }} {{ item.modelName }}</span>
+                      </div>
+                    </td>
+                    <td class="table-money py-3 px-3 text-right font-mono text-slate-700">
+                      ฿{{ item.sellingPrice | number:'1.0-0' }}
+                    </td>
+                    <td class="table-compact py-3 px-3 text-center">
+                      <app-status-badge type="inventory" [status]="item.status"></app-status-badge>
+                    </td>
+                    <td class="table-number py-3 px-3 text-center font-mono font-bold text-indigo-700">
+                      {{ item.viewCount | number }}
+                    </td>
+                    <td class="table-number py-3 px-3 text-center font-mono text-slate-600">
+                      {{ item.uniqueViewers | number }}
+                    </td>
+                    <td class="table-number py-3 px-3 text-center font-mono font-semibold text-amber-600">
+                      {{ item.contactClicks | number }}
+                    </td>
+                  </tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="7" class="py-12 text-center text-slate-500">
+                    ยังไม่มีข้อมูลการคลิกดูสินค้าในช่วงเวลาที่เลือก
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-table-pagination #topItemsPager [items]="reportsService.storefrontReport()?.topViewedItems ?? []" label="สินค้าที่ถูกเข้าชม"></app-table-pagination>
       </div>
     </div>
   }

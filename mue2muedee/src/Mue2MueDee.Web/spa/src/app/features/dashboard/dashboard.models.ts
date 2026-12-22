@@ -45,6 +45,9 @@ export interface DashboardMetrics {
 
   recentSales: RecentSale[];
   recentPurchases: RecentPurchase[];
+  storefrontViewsToday?: number;
+  storefrontViewsLast30Days?: number;
+  storefrontUniqueVisitorsLast30Days?: number;
 }
 
 export interface StockAgingSummary {

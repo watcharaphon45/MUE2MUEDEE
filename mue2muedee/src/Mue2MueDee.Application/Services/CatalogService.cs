@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Mue2MueDee.Application.Common.Interfaces;
 using Mue2MueDee.Application.DTOs;
@@ -11,15 +13,31 @@ public interface ICatalogService
     Task<PublicStoreInfoDto> GetStoreInfoByCodeAsync(string storeCode, CancellationToken ct = default);
     Task<PublicCatalogResponse> GetCatalogByStoreCodeAsync(string storeCode, CatalogQueryParameters parameters, CancellationToken ct = default);
     Task<PublicCatalogItemDto> GetCatalogItemDetailAsync(string storeCode, Guid itemId, CancellationToken ct = default);
+    Task<TrackStorefrontVisitResult> TrackVisitAsync(
+        string storeCode,
+        TrackStorefrontVisitRequest request,
+        string? clientIp,
+        string? userAgent,
+        string? requestHost,
+        CancellationToken ct = default);
 }
 
 public class CatalogService : ICatalogService
 {
-    private readonly IApplicationDbContext _context;
+    private static readonly TimeSpan BusinessOffset = TimeSpan.FromHours(7);
+    private static readonly string[] BotUserAgentTokens =
+    [
+        "bot", "crawler", "spider", "headless", "lighthouse", "slurp",
+        "bingpreview", "facebookexternalhit", "curl/", "wget/", "python-requests", "uptime"
+    ];
 
-    public CatalogService(IApplicationDbContext context)
+    private readonly IApplicationDbContext _context;
+    private readonly TimeProvider _timeProvider;
+
+    public CatalogService(IApplicationDbContext context, TimeProvider? timeProvider = null)
     {
         _context = context;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<PublicStoreInfoDto> GetStoreInfoByCodeAsync(string storeCode, CancellationToken ct = default)
@@ -234,6 +252,159 @@ public class CatalogService : ICatalogService
             item.ReceivedAt,
             imageUrls
         );
+    }
+
+    public async Task<TrackStorefrontVisitResult> TrackVisitAsync(
+        string storeCode,
+        TrackStorefrontVisitRequest request,
+        string? clientIp,
+        string? userAgent,
+        string? requestHost,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(storeCode) || !Enum.IsDefined(request.EventType))
+            return new TrackStorefrontVisitResult(false);
+
+        if (IsBotUserAgent(userAgent))
+            return new TrackStorefrontVisitResult(false);
+
+        var normalizedCode = storeCode.Trim().ToUpper();
+        var store = await _context.Stores
+            .AsNoTracking()
+            .Where(s => s.Code.ToUpper() == normalizedCode && s.IsActive)
+            .Select(s => new { s.Id })
+            .FirstOrDefaultAsync(ct);
+
+        if (store == null)
+            return new TrackStorefrontVisitResult(false);
+
+        if (request.InventoryItemId.HasValue)
+        {
+            var itemExists = await _context.InventoryItems
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .AnyAsync(i => i.Id == request.InventoryItemId.Value && i.StoreId == store.Id && !i.IsDeleted, ct);
+            if (!itemExists)
+                return new TrackStorefrontVisitResult(false);
+        }
+        else if (request.EventType == StorefrontEventType.ItemView)
+        {
+            return new TrackStorefrontVisitResult(false);
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        var businessNow = now.ToOffset(BusinessOffset);
+        var visitorHash = ComputeVisitorHash(store.Id, businessNow, clientIp, userAgent);
+        var contactChannel = NormalizeContactChannel(request.ContactChannel);
+        var referrerSource = NormalizeReferrerSource(request.Referrer, requestHost);
+
+        var debounceWindow = request.EventType == StorefrontEventType.ContactClick
+            ? TimeSpan.FromMinutes(5)
+            : TimeSpan.FromMinutes(15);
+        var debounceCutoff = now - debounceWindow;
+
+        var isDuplicate = request.EventType switch
+        {
+            StorefrontEventType.StoreView => await _context.StorefrontVisits
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .AnyAsync(v =>
+                    v.StoreId == store.Id &&
+                    v.EventType == StorefrontEventType.StoreView &&
+                    v.VisitorHash == visitorHash &&
+                    v.VisitedAt >= debounceCutoff, ct),
+            StorefrontEventType.ItemView => await _context.StorefrontVisits
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .AnyAsync(v =>
+                    v.StoreId == store.Id &&
+                    v.EventType == StorefrontEventType.ItemView &&
+                    v.InventoryItemId == request.InventoryItemId &&
+                    v.VisitorHash == visitorHash &&
+                    v.VisitedAt >= debounceCutoff, ct),
+            StorefrontEventType.ContactClick => await _context.StorefrontVisits
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .AnyAsync(v =>
+                    v.StoreId == store.Id &&
+                    v.EventType == StorefrontEventType.ContactClick &&
+                    v.ContactChannel == contactChannel &&
+                    v.InventoryItemId == request.InventoryItemId &&
+                    v.VisitorHash == visitorHash &&
+                    v.VisitedAt >= debounceCutoff, ct),
+            _ => true
+        };
+
+        if (isDuplicate)
+            return new TrackStorefrontVisitResult(false);
+
+        var visit = new StorefrontVisit
+        {
+            StoreId = store.Id,
+            InventoryItemId = request.InventoryItemId,
+            EventType = request.EventType,
+            VisitorHash = visitorHash,
+            ReferrerSource = referrerSource,
+            ContactChannel = contactChannel,
+            VisitedAt = now
+        };
+
+        _context.StorefrontVisits.Add(visit);
+        await _context.SaveChangesAsync(ct);
+
+        return new TrackStorefrontVisitResult(true);
+    }
+
+    private static bool IsBotUserAgent(string? userAgent)
+    {
+        if (string.IsNullOrWhiteSpace(userAgent)) return false;
+        var lower = userAgent.ToLowerInvariant();
+        return BotUserAgentTokens.Any(lower.Contains);
+    }
+
+    private static string ComputeVisitorHash(Guid storeId, DateTimeOffset businessNow, string? clientIp, string? userAgent)
+    {
+        var raw = $"{storeId:N}:{businessNow:yyyy-MM-dd}:{clientIp ?? "unknown"}:{userAgent ?? "unknown"}";
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
+        return Convert.ToHexStringLower(bytes);
+    }
+
+    private static string? NormalizeContactChannel(string? channel)
+    {
+        if (string.IsNullOrWhiteSpace(channel)) return null;
+        var trimmed = channel.Trim();
+        return trimmed.Length > 50 ? trimmed[..50] : trimmed;
+    }
+
+    private static string NormalizeReferrerSource(string? referrer, string? requestHost)
+    {
+        if (string.IsNullOrWhiteSpace(referrer) || !Uri.TryCreate(referrer.Trim(), UriKind.Absolute, out var uri))
+            return "เข้าชมโดยตรง (Direct)";
+
+        var host = uri.Host.ToLowerInvariant();
+        if (host.StartsWith("www.")) host = host[4..];
+
+        if (!string.IsNullOrWhiteSpace(requestHost))
+        {
+            var reqHost = requestHost.ToLowerInvariant();
+            if (reqHost.StartsWith("www.")) reqHost = reqHost[4..];
+            if (host == reqHost) return "เข้าชมโดยตรง (Direct)";
+        }
+
+        if (host.Contains("facebook.com") || host.Contains("fb.com") || host.Contains("fb.me"))
+            return "Facebook";
+        if (host.Contains("line.me") || host.Contains("lin.ee"))
+            return "LINE";
+        if (host.Contains("google."))
+            return "Google";
+        if (host.Contains("instagram.com"))
+            return "Instagram";
+        if (host.Contains("tiktok.com"))
+            return "TikTok";
+        if (host.Contains("youtube.com") || host.Contains("youtu.be"))
+            return "YouTube";
+
+        return host.Length > 100 ? host[..100] : host;
     }
 
     private static PublicStoreInfoDto MapStoreToPublicDto(Store store)

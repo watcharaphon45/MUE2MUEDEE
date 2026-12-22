@@ -92,4 +92,104 @@ describe('POS paginated cart actions', () => {
     expect(component.isSubmitting()).toBe(false);
     http.verify();
   });
+
+  it('keeps the same row and input DOM node across consecutive discount edits', async () => {
+    const fixture = await createCart();
+    const rows = fixture.nativeElement.querySelectorAll('.cart-table tbody tr') as NodeListOf<HTMLElement>;
+    const row = rows[0];
+    const input = row.querySelector('input') as HTMLInputElement;
+
+    for (const value of ['5', '50', '500']) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    const updatedRows = fixture.nativeElement.querySelectorAll('.cart-table tbody tr') as NodeListOf<HTMLElement>;
+    expect(updatedRows[0]).toBe(row);
+    expect(updatedRows[0].querySelector('input')).toBe(input);
+    expect(fixture.componentInstance.cartItems()[15].discount).toBe(500);
+    expect(fixture.componentInstance.cartItems()[15].subTotal).toBe(500);
+  });
+
+  it('adjusts row discount with quick amount buttons and clamps between 0 and unitPrice', async () => {
+    const fixture = await createCart();
+    const row = fixture.nativeElement.querySelector('.cart-table tbody tr') as HTMLElement;
+    const input = row.querySelector('input') as HTMLInputElement;
+    const findQuickBtn = (label: string) =>
+      Array.from(row.querySelectorAll('.discount-quick-btn') as NodeListOf<HTMLButtonElement>)
+        .find(btn => btn.textContent?.trim() === label)!;
+
+    findQuickBtn('+100').click();
+    fixture.detectChanges();
+    expect(input.value).toBe('100.00');
+
+    findQuickBtn('+500').click();
+    fixture.detectChanges();
+    expect(input.value).toBe('600.00');
+
+    findQuickBtn('-100').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cartItems()[15].discount).toBe(500);
+    expect(input.value).toBe('500.00');
+
+    findQuickBtn('+500').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cartItems()[15].discount).toBe(1000);
+    expect(input.value).toBe('1,000.00');
+    expect(findQuickBtn('+500').disabled).toBe(true);
+
+    input.dispatchEvent(new FocusEvent('focus'));
+    input.value = '10000';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cartItems()[15].discount).toBe(1000);
+    expect(input.value).toBe('1000');
+
+    input.dispatchEvent(new FocusEvent('blur'));
+    findQuickBtn('ล้าง').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cartItems()[15].discount).toBe(0);
+    expect(fixture.componentInstance.cartItems()[15].subTotal).toBe(1000);
+    expect(input.value).toBe('0.00');
+  });
+
+  it('switches between baht and percent modes and applies percentage presets accurately', async () => {
+    const fixture = await createCart();
+    const row = fixture.nativeElement.querySelector('.cart-table tbody tr') as HTMLElement;
+    const findModeBtn = (label: string) =>
+      Array.from(row.querySelectorAll('.discount-mode-btn') as NodeListOf<HTMLButtonElement>)
+        .find(btn => btn.textContent?.trim() === label)!;
+
+    findModeBtn('%').click();
+    fixture.detectChanges();
+
+    const tenPctBtn = Array.from(row.querySelectorAll('.discount-quick-btn') as NodeListOf<HTMLButtonElement>)
+      .find(btn => btn.textContent?.trim() === '10%')!;
+    tenPctBtn.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cartItems()[15].discountMode).toBe('percent');
+    expect(fixture.componentInstance.cartItems()[15].discount).toBe(100);
+    expect(fixture.componentInstance.cartItems()[15].subTotal).toBe(900);
+    expect(fixture.componentInstance.cartItems()[15].grossProfit).toBe(150);
+
+    const input = row.querySelector('input') as HTMLInputElement;
+    expect(input.value).toBe('10.00');
+
+    input.value = '150';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cartItems()[15].discountInput).toBe(100);
+    expect(fixture.componentInstance.cartItems()[15].discount).toBe(1000);
+    expect(fixture.componentInstance.cartItems()[15].subTotal).toBe(0);
+    expect(input.value).toBe('100.00');
+
+    findModeBtn('฿').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cartItems()[15].discountMode).toBe('amount');
+    expect(fixture.componentInstance.cartItems()[15].discount).toBe(1000);
+    expect(input.value).toBe('1,000.00');
+  });
 });

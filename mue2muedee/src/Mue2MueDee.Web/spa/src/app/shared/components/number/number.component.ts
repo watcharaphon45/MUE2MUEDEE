@@ -1,4 +1,4 @@
-import { Component, forwardRef, Input, OnChanges } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, forwardRef, inject, Input, OnChanges, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, ValidationErrors, Validator, Validators } from '@angular/forms';
 import { FormField } from '../../forms/form-field';
@@ -43,8 +43,17 @@ export class NumberComponent extends FormField implements ControlValueAccessor, 
   @Input() hint?: string;
   @Input() disabled: boolean = false;
 
+  private readonly cdr = inject(ChangeDetectorRef);
+  @ViewChild('inputEl') private inputEl?: ElementRef<HTMLInputElement>;
+
   numericValue: number | null = null;
-  displayValue: string = '';
+  private readonly _displayValue = signal<string>('');
+  get displayValue(): string {
+    return this._displayValue();
+  }
+  set displayValue(value: string) {
+    this._displayValue.set(value);
+  }
   isFocused: boolean = false;
 
   onChange: (val: number | null) => void = () => {};
@@ -62,12 +71,20 @@ export class NumberComponent extends FormField implements ControlValueAccessor, 
 
   writeValue(val: any): void {
     if (val !== null && val !== undefined && !isNaN(Number(val))) {
-      this.numericValue = Number(val);
-      this.displayValue = this.formatDisplay(this.numericValue);
+      const next = Number(val);
+      if (this.isFocused && this.numericValue === next) {
+        return;
+      }
+      this.numericValue = next;
+      this.displayValue = this.isFocused ? next.toString() : this.formatDisplay(next);
     } else {
       this.numericValue = null;
       this.displayValue = '';
     }
+    if (this.inputEl) {
+      this.inputEl.nativeElement.value = this.displayValue;
+    }
+    this.cdr.markForCheck();
   }
 
   registerOnChange(fn: any): void {
@@ -80,6 +97,7 @@ export class NumberComponent extends FormField implements ControlValueAccessor, 
 
   setDisabledState?(isDisabled: boolean): void {
     this.disabled = isDisabled;
+    this.cdr.markForCheck();
   }
 
   onInput(event: Event): void {
@@ -99,6 +117,9 @@ export class NumberComponent extends FormField implements ControlValueAccessor, 
     }
 
     this.displayValue = raw;
+    if (input.value !== raw) {
+      input.value = raw;
+    }
 
     if (raw === '' || raw === '.') {
       this.numericValue = null;
@@ -109,11 +130,18 @@ export class NumberComponent extends FormField implements ControlValueAccessor, 
     this.onChange(this.numericValue);
   }
 
-  onFocus(): void {
+  onFocus(event?: FocusEvent): void {
     this.isFocused = true;
     if (this.numericValue !== null) {
       // Show unformatted raw value for easy editing
       this.displayValue = this.numericValue.toString();
+      if (this.numericValue === 0) {
+        const input = event?.target as HTMLInputElement | null;
+        if (input) {
+          input.value = this.displayValue;
+          input.select?.();
+        }
+      }
     }
   }
 

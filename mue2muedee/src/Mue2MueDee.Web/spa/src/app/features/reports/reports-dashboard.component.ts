@@ -3,13 +3,13 @@ import { businessDateInput, apiDateBoundary } from '../../core/models/business-d
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ReportsService } from './reports.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { DatepickerComponent, StatusBadgeComponent } from '../../shared/components';
 import { SalesReportQuery } from './reports.models';
 
-type ReportTab = 'sales' | 'aging';
+type ReportTab = 'sales' | 'aging' | 'storefront';
 type PresetPeriod = 'today' | 'week' | 'month' | 'last30' | 'custom';
 
 @Component({
@@ -22,6 +22,7 @@ type PresetPeriod = 'today' | 'week' | 'month' | 'last30' | 'custom';
 export class ReportsDashboardComponent implements OnInit {
   protected readonly reportsService = inject(ReportsService);
   protected readonly authService = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly activeTab = signal<ReportTab>('sales');
   readonly selectedPeriod = signal<PresetPeriod>('month');
@@ -34,7 +35,11 @@ export class ReportsDashboardComponent implements OnInit {
   readonly selectedAgingBucket = signal<string>('all');
 
   ngOnInit(): void {
-    this.applyPeriod('month');
+    const requestedTab = this.route.snapshot.queryParamMap.get('tab');
+    if (requestedTab === 'aging' || requestedTab === 'storefront' || requestedTab === 'sales') {
+      this.activeTab.set(requestedTab);
+    }
+    this.applyPeriod(requestedTab === 'storefront' ? 'last30' : 'month');
     this.reportsService.loadStockAgingReport().subscribe();
   }
 
@@ -42,6 +47,8 @@ export class ReportsDashboardComponent implements OnInit {
     this.activeTab.set(tab);
     if (tab === 'aging') {
       this.reportsService.loadStockAgingReport().subscribe();
+    } else if (tab === 'storefront') {
+      this.refreshStorefront();
     } else {
       this.refreshSales();
     }
@@ -69,12 +76,20 @@ export class ReportsDashboardComponent implements OnInit {
       this.endDateInput = businessDateInput(now);
     }
 
-    this.refreshSales();
+    if (this.activeTab() === 'storefront') {
+      this.refreshStorefront();
+    } else {
+      this.refreshSales();
+    }
   }
 
   onCustomDateChange(): void {
     this.selectedPeriod.set('custom');
-    this.refreshSales();
+    if (this.activeTab() === 'storefront') {
+      this.refreshStorefront();
+    } else {
+      this.refreshSales();
+    }
   }
 
   refreshSales(): void {
@@ -86,6 +101,17 @@ export class ReportsDashboardComponent implements OnInit {
       query.endDate = apiDateBoundary(this.endDateInput, true);
     }
     this.reportsService.loadSalesReport(query).subscribe();
+  }
+
+  refreshStorefront(): void {
+    const startDate = this.startDateInput ? apiDateBoundary(this.startDateInput) : undefined;
+    const endDate = this.endDateInput ? apiDateBoundary(this.endDateInput, true) : undefined;
+    this.reportsService.loadStorefrontReport(startDate, endDate).subscribe();
+  }
+
+  getMaxDailyStoreViews(): number {
+    const trend = this.reportsService.storefrontReport()?.dailyTrend ?? [];
+    return trend.reduce((max, day) => Math.max(max, day.storeViews), 1);
   }
 
   exportSalesCsv(): void {

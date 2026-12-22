@@ -24,6 +24,7 @@ const rows = Array.from({ length: 61 }, (_, index) => ({
   description: index % 5 === 0 ? 'รายละเอียดสินค้าตัวอย่างที่มีข้อความยาว เพื่อทดสอบการตัดบรรทัดให้พอดีกับคอลัมน์โดยไม่ซ่อนข้อมูลที่จำเป็น' : 'ข้อมูลตัวอย่าง',
   notes: 'หมายเหตุทดสอบ', accessories: 'กล่อง แบตเตอรี่ และสายคล้อง', defects: 'ไม่มีตำหนิสำคัญ',
   status: 3, statusName: 'พร้อมขาย', isActive: true, role: 'Owner', userCount: 12, totalUsersCount: 12, productCount: 25, sourcedItemCount: 4, inventoryCount: 5, sortOrder: index + 1,
+  storefrontViewsLast30Days: 120, storefrontTotalViews: 540, storefrontUniqueVisitorsLast30Days: 85,
   purchaseCost: 50000, actualCost: 51500, sellingPrice: index % 7 === 0 ? 1234567.89 : 64900,
   defaultSellingPrice: 64900, expectedProfit: 13400, expectedMarginPercent: 20.65,
   expectedSalePrice: 64900, estimatedRepairCost: 1000, estimatedCleaningCost: 500, maxBuyPrice: 54000, offeredPrice: 50000, agreedPrice: 50000,
@@ -52,7 +53,7 @@ function api(url) {
   if (p === '/api/stores/users') return rows;
   if (p.startsWith('/api/master-data/') || p === '/api/customers') return rows;
   if (p === '/api/super-admin/stores') return rows;
-  if (p === '/api/super-admin/stats') return { totalStores: 61, activeStores: 61, totalOwners: 61, totalUsers: 61 };
+  if (p === '/api/super-admin/stats') return { totalStores: 61, activeStores: 61, totalOwners: 61, totalUsers: 61, totalStorefrontViewsLast30Days: 7320, totalStorefrontViews: 32940 };
   if (p === '/api/inventory') return paged(rows, url);
   if (/\/inventory\/[^/]+\/costs$/.test(p)) return { ...rows[0], modelName: 'Alpha 7 IV', repairCost: 1000, cleaningCost: 500, shippingCost: 0, otherCost: 0, totalActualCost: 51500, costItems: rows };
   if (p.endsWith('/price-history')) return rows;
@@ -66,6 +67,12 @@ function api(url) {
   if (p === '/api/sticker-templates') return [];
   if (p.endsWith('/sales-report')) return { summary: { orderCount: 61, itemsSoldCount: 122, totalGrossSales: 3958900, totalDiscount: 6100, totalNetSales: 3952800, totalCost: 3141500, totalGrossProfit: 811300, averageMarginPercentage: 20.52, isFinancialVisible: true }, brandBreakdown: [], categoryBreakdown: [], paymentBreakdown: [], dailyTrend: [], orders: rows };
   if (p.endsWith('/stock-aging')) return { totalItemsInStock: 61, isFinancialVisible: true, totalCostValue: 3141500, totalSalesValue: 3958900, deadCapitalCostValue: 515000, buckets: [], agingItems: rows };
+  if (p.endsWith('/storefront')) return {
+    summary: { todayViews: 45, todayUniqueVisitors: 32, last7DaysViews: 280, last7DaysUniqueVisitors: 195, last30DaysViews: 1250, last30DaysUniqueVisitors: 840, totalViews: 5400, totalUniqueVisitors: 3200, periodStoreViews: 1250, periodUniqueVisitors: 840, periodItemViews: 910, periodContactClicks: 145 },
+    dailyTrend: [{ dateString: '07/11/2026', date: stamp, storeViews: 45, uniqueVisitors: 32, itemViews: 30, contactClicks: 5 }],
+    referrerBreakdown: [{ source: 'Facebook', viewCount: 600, percentage: 48 }, { source: 'เข้าชมโดยตรง (Direct)', viewCount: 400, percentage: 32 }, { source: 'LINE', viewCount: 250, percentage: 20 }],
+    topViewedItems: rows.map((row, idx) => ({ inventoryItemId: row.id, sku: row.sku, brandName: row.brandName, modelName: row.modelName, imageUrl: null, sellingPrice: row.sellingPrice, status: 'Available', viewCount: 120 - idx, uniqueViewers: 80, contactClicks: 12 }))
+  };
   if (p.startsWith('/api/catalog/')) {
     const result = paged(rows, url);
     return { store, ...result, currentPage: result.page, filterMeta: { brands: [], categories: [], conditionGrades: [], totalAvailableItems: 61 } };
@@ -97,6 +104,11 @@ function api(url) {
           res.writeHead(status, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: status === 200, data: {}, message: 'Loading test' }));
         }, Number(url.searchParams.get('delay') || 1000));
+        return;
+      }
+      if (req.method === 'POST' && /^\/api\/catalog\/[^/]+\/track$/.test(url.pathname)) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, statusCode: 200, data: { recorded: false }, message: 'Mock track', errors: null, timestamp: stamp }));
         return;
       }
       // All mutations are blocked by this mock server.
@@ -229,6 +241,7 @@ function api(url) {
       ...['products', 'brands', 'categories', 'grades', 'customers'].map(tab => [`master-${tab}`, `/master-data?tab=${tab}`]),
       ['customers', '/customers'], ['users', '/settings', 'app-store-settings', "c.activeTab.set('users')"], ['stores', '/super-admin/stores'],
       ['report-sales', '/reports'], ['report-aging', '/reports', 'app-reports-dashboard', "c.setTab('aging')"],
+      ['report-storefront', '/reports', 'app-reports-dashboard', "c.setTab('storefront')"],
       ['inventory-costs', `/inventory/${id(0)}`, 'app-inventory-detail', "c.activeTab.set('costs')"],
       ['inventory-prices', `/inventory/${id(0)}`, 'app-inventory-detail', "c.activeTab.set('pricing')"],
       ['purchase-detail', `/purchase/${id(0)}`], ['sale-detail', `/sales/${id(0)}`],
@@ -318,18 +331,31 @@ function api(url) {
         }
         await sleep(100);
         await until(() => evaluate("!document.querySelector('.loading-card')"), name + ' loading finished');
-        const state = await evaluate(`(()=>({ width:innerWidth, documentWidth:document.documentElement.scrollWidth, tables:[...document.querySelectorAll('table.app-table')].filter(t=>t.getClientRects().length).map(t=>({rows:t.querySelectorAll('tbody tr').length,scroll:t.parentElement.scrollWidth>t.parentElement.clientWidth})),ranges:[...document.querySelectorAll('.page-range')].map(e=>e.textContent.trim()) }))()`);
+        const state = await evaluate(`(()=>({
+          width:innerWidth,
+          documentWidth:document.documentElement.scrollWidth,
+          tables:[...document.querySelectorAll('table.app-table')].filter(t=>t.getClientRects().length).map(t=>({
+            rows:t.querySelectorAll('tbody tr').length,
+            layout:getComputedStyle(t).tableLayout,
+            scroll:t.parentElement.scrollWidth>t.parentElement.clientWidth,
+            clipped:[...t.querySelectorAll('th,td')].filter(c=>c.getClientRects().length && c.scrollWidth>c.clientWidth+2).map(c=>({text:c.textContent.trim().slice(0,40),scrollWidth:c.scrollWidth,clientWidth:c.clientWidth}))
+          })),
+          ranges:[...document.querySelectorAll('.page-range')].map(e=>e.textContent.trim())
+        }))()`);
         assert(state.documentWidth <= width + 2, `${name} overflows viewport at ${width}: ${state.documentWidth}`);
-        for (const table of state.tables) assert(table.rows <= 25, `${name} did not paginate rows`);
+        for (const table of state.tables) {
+          assert(table.rows <= 25, `${name} did not paginate rows`);
+          assert.equal(table.layout, 'auto', `${name} must use table-layout: auto`);
+          assert.equal(table.clipped.length, 0, `${name} clipped cells at ${width}px: ${JSON.stringify(table.clipped)}`);
+        }
         if (name === 'purchase') {
           const layout = await evaluate(`(()=>{
             const customer=document.querySelector('td.purchase-customer');
             const items=document.querySelector('td.purchase-items');
-            return {customerWidth:customer.getBoundingClientRect().width,itemsWidth:items.getBoundingClientRect().width,
-              previewWraps:getComputedStyle(items.querySelector('.items-preview')).whiteSpace!=='nowrap'};
+            return {customerFits:customer.scrollWidth<=customer.clientWidth+2,itemsFits:items.scrollWidth<=items.clientWidth+2};
           })()`);
-          assert(layout.customerWidth >= 238, 'Purchase customer column is squeezed');
-          assert(layout.itemsWidth >= 270 && layout.previewWraps, 'Purchase item details are clipped');
+          assert(layout.customerFits, 'Purchase customer column clips content');
+          assert(layout.itemsFits, 'Purchase item details clip content');
           await evaluate("document.querySelector('table.data-table').scrollIntoView({block:'start'})");
           const tableScreenshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
           fs.writeFileSync(path.join(output, `purchase-columns-${width}.png`), Buffer.from(tableScreenshot.data, 'base64'));
@@ -338,12 +364,19 @@ function api(url) {
           const layout = await evaluate(`(()=>{
             const store=document.querySelector('td.store-column');
             const owner=document.querySelector('td.owner-column');
+            const contact=document.querySelector('td.contact-column');
             const username=owner.querySelector('.owner-username').getBoundingClientRect();
             const email=owner.querySelector('.owner-email').getBoundingClientRect();
-            return {storeWidth:store.getBoundingClientRect().width,ownerWidth:owner.getBoundingClientRect().width,separateLines:email.top>=username.bottom};
+            return {
+              storeFits:store.scrollWidth<=store.clientWidth+2,
+              ownerFits:owner.scrollWidth<=owner.clientWidth+2,
+              contactFits:contact.scrollWidth<=contact.clientWidth+2,
+              separateLines:email.top>=username.bottom
+            };
           })()`);
-          assert(layout.storeWidth >= 270, 'Store name column is squeezed');
-          assert(layout.ownerWidth >= 254, 'Store owner column is squeezed');
+          assert(layout.storeFits, 'Store name column clips content');
+          assert(layout.ownerFits, 'Store owner column clips content');
+          assert(layout.contactFits, 'Store contact column clips content');
           assert(layout.separateLines, 'Owner username and email overlap');
           await evaluate("document.querySelector('table.stores-table').scrollIntoView({block:'start'})");
           const tableScreenshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
@@ -353,10 +386,10 @@ function api(url) {
           const layout = await evaluate(`(()=>{
             const cell=document.querySelector('td.inventory-product');
             const name=cell.querySelector('.model-name');
-            return {cellWidth:cell.getBoundingClientRect().width,nameWidth:name.getBoundingClientRect().width};
+            return {cellFits:cell.scrollWidth<=cell.clientWidth+2,nameFits:name.scrollWidth<=name.clientWidth+2};
           })()`);
-          assert(layout.cellWidth >= 270, `Inventory product column is squeezed: ${layout.cellWidth}px`);
-          assert(layout.nameWidth >= 190, `Inventory product name is squeezed: ${layout.nameWidth}px`);
+          assert(layout.cellFits, 'Inventory product column clips content');
+          assert(layout.nameFits, 'Inventory product name clips content');
           await evaluate("document.querySelector('table.inventory-table').scrollIntoView({block:'start'})");
           const tableScreenshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
           fs.writeFileSync(path.join(output, `inventory-columns-${width}.png`), Buffer.from(tableScreenshot.data, 'base64'));

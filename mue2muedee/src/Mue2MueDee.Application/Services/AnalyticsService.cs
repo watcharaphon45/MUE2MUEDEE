@@ -160,6 +160,19 @@ public class AnalyticsService : IAnalyticsService
             ))
             .ToListAsync();
 
+        var startOf30Days = startOfToday.AddDays(-29);
+        var recentStoreViews = await _context.StorefrontVisits
+            .AsNoTracking()
+            .Where(v => v.StoreId == storeId &&
+                        v.EventType == StorefrontEventType.StoreView &&
+                        v.VisitedAt >= startOf30Days)
+            .Select(v => new { v.VisitedAt, v.VisitorHash })
+            .ToListAsync();
+
+        var storefrontViewsToday = recentStoreViews.Count(v => v.VisitedAt >= startOfToday);
+        var storefrontViewsLast30Days = recentStoreViews.Count;
+        var storefrontUniqueVisitorsLast30Days = recentStoreViews.Select(v => v.VisitorHash).Distinct().Count();
+
         return new DashboardMetricsDto(
             AvailableItems: availableItems,
             PendingInspection: pendingInspection,
@@ -182,7 +195,10 @@ public class AnalyticsService : IAnalyticsService
             AverageProfitMarginThisMonth: averageProfitMarginThisMonth,
             DeadCapitalCost: deadCapitalCost,
             RecentSales: recentSales,
-            RecentPurchases: recentPurchases
+            RecentPurchases: recentPurchases,
+            StorefrontViewsToday: storefrontViewsToday,
+            StorefrontViewsLast30Days: storefrontViewsLast30Days,
+            StorefrontUniqueVisitorsLast30Days: storefrontUniqueVisitorsLast30Days
         );
     }
 
@@ -622,5 +638,148 @@ public class AnalyticsService : IAnalyticsService
         Buffer.BlockCopy(preamble, 0, result, 0, preamble.Length);
         Buffer.BlockCopy(contentBytes, 0, result, preamble.Length, contentBytes.Length);
         return result;
+    }
+
+    public async Task<StorefrontAnalyticsReportDto> GetStorefrontAnalyticsAsync(DateTimeOffset? startDate = null, DateTimeOffset? endDate = null)
+    {
+        var storeId = RequireStoreId();
+        var now = _timeProvider.GetUtcNow();
+        var businessNow = now.ToOffset(BusinessOffset);
+        var startOfToday = new DateTimeOffset(businessNow.Year, businessNow.Month, businessNow.Day, 0, 0, 0, BusinessOffset).ToUniversalTime();
+        var startOf7Days = startOfToday.AddDays(-6);
+        var startOf30Days = startOfToday.AddDays(-29);
+        var endOfToday = startOfToday.AddDays(1).AddTicks(-1);
+
+        var rangeStart = startDate?.ToUniversalTime() ?? startOf30Days;
+        var rangeEnd = endDate?.ToUniversalTime() ?? endOfToday;
+
+        var allStoreViews = await _context.StorefrontVisits
+            .AsNoTracking()
+            .Where(v => v.StoreId == storeId && v.EventType == StorefrontEventType.StoreView)
+            .Select(v => new { v.VisitedAt, v.VisitorHash })
+            .ToListAsync();
+
+        var todayViewsList = allStoreViews.Where(v => v.VisitedAt >= startOfToday).ToList();
+        var last7ViewsList = allStoreViews.Where(v => v.VisitedAt >= startOf7Days).ToList();
+        var last30ViewsList = allStoreViews.Where(v => v.VisitedAt >= startOf30Days).ToList();
+
+        var periodEvents = await _context.StorefrontVisits
+            .AsNoTracking()
+            .Where(v => v.StoreId == storeId && v.VisitedAt >= rangeStart && v.VisitedAt <= rangeEnd)
+            .Select(v => new
+            {
+                v.EventType,
+                v.InventoryItemId,
+                v.VisitorHash,
+                v.ReferrerSource,
+                v.VisitedAt
+            })
+            .ToListAsync();
+
+        var periodStoreViews = periodEvents.Where(e => e.EventType == StorefrontEventType.StoreView).ToList();
+        var periodItemViews = periodEvents.Where(e => e.EventType == StorefrontEventType.ItemView).ToList();
+        var periodContactClicks = periodEvents.Where(e => e.EventType == StorefrontEventType.ContactClick).ToList();
+
+        var summary = new StorefrontTrafficSummaryDto(
+            TodayViews: todayViewsList.Count,
+            TodayUniqueVisitors: todayViewsList.Select(v => v.VisitorHash).Distinct().Count(),
+            Last7DaysViews: last7ViewsList.Count,
+            Last7DaysUniqueVisitors: last7ViewsList.Select(v => v.VisitorHash).Distinct().Count(),
+            Last30DaysViews: last30ViewsList.Count,
+            Last30DaysUniqueVisitors: last30ViewsList.Select(v => v.VisitorHash).Distinct().Count(),
+            TotalViews: allStoreViews.Count,
+            TotalUniqueVisitors: allStoreViews.Select(v => v.VisitorHash).Distinct().Count(),
+            PeriodStoreViews: periodStoreViews.Count,
+            PeriodUniqueVisitors: periodStoreViews.Select(v => v.VisitorHash).Distinct().Count(),
+            PeriodItemViews: periodItemViews.Count,
+            PeriodContactClicks: periodContactClicks.Count
+        );
+
+        var dailyTrend = periodEvents
+            .GroupBy(e => e.VisitedAt.ToOffset(BusinessOffset).Date)
+            .OrderBy(g => g.Key)
+            .Select(g =>
+            {
+                var dayStoreViews = g.Where(e => e.EventType == StorefrontEventType.StoreView).ToList();
+                return new DailyStorefrontTrafficDto(
+                    DateString: g.Key.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                    Date: g.Key,
+                    StoreViews: dayStoreViews.Count,
+                    UniqueVisitors: dayStoreViews.Select(e => e.VisitorHash).Distinct().Count(),
+                    ItemViews: g.Count(e => e.EventType == StorefrontEventType.ItemView),
+                    ContactClicks: g.Count(e => e.EventType == StorefrontEventType.ContactClick)
+                );
+            })
+            .ToList();
+
+        var totalPeriodViews = periodStoreViews.Count;
+        var referrerBreakdown = periodStoreViews
+            .GroupBy(e => string.IsNullOrWhiteSpace(e.ReferrerSource) ? "เข้าชมโดยตรง (Direct)" : e.ReferrerSource)
+            .Select(g => new StorefrontReferrerBreakdownDto(
+                Source: g.Key,
+                ViewCount: g.Count(),
+                Percentage: totalPeriodViews > 0 ? Math.Round(g.Count() * 100m / totalPeriodViews, 1) : 0m
+            ))
+            .OrderByDescending(r => r.ViewCount)
+            .ToList();
+
+        var itemEventGroups = periodEvents
+            .Where(e => e.InventoryItemId.HasValue &&
+                        (e.EventType == StorefrontEventType.ItemView || e.EventType == StorefrontEventType.ContactClick))
+            .GroupBy(e => e.InventoryItemId!.Value)
+            .Select(g => new
+            {
+                InventoryItemId = g.Key,
+                ViewCount = g.Count(e => e.EventType == StorefrontEventType.ItemView),
+                UniqueViewers = g.Where(e => e.EventType == StorefrontEventType.ItemView)
+                    .Select(e => e.VisitorHash)
+                    .Distinct()
+                    .Count(),
+                ContactClicks = g.Count(e => e.EventType == StorefrontEventType.ContactClick)
+            })
+            .OrderByDescending(x => x.ViewCount)
+            .ThenByDescending(x => x.ContactClicks)
+            .Take(50)
+            .ToList();
+
+        var topItemIds = itemEventGroups.Select(x => x.InventoryItemId).ToList();
+        var itemLookup = topItemIds.Count == 0
+            ? new Dictionary<Guid, InventoryItem>()
+            : await _context.InventoryItems
+                .AsNoTracking()
+                .Include(i => i.Product)
+                    .ThenInclude(p => p.Brand)
+                .Include(i => i.Images)
+                .Where(i => i.StoreId == storeId && topItemIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id);
+
+        var topViewedItems = itemEventGroups
+            .Where(g => itemLookup.ContainsKey(g.InventoryItemId))
+            .Select(g =>
+            {
+                var item = itemLookup[g.InventoryItemId];
+                var coverUrl = item.Images.OrderBy(img => img.SortOrder).Select(img => img.Url).FirstOrDefault()
+                    ?? item.Product.ImageUrl;
+                return new TopViewedItemDto(
+                    InventoryItemId: item.Id,
+                    Sku: item.Sku,
+                    BrandName: item.Product.Brand.Name,
+                    ModelName: item.Product.ModelName,
+                    ImageUrl: coverUrl,
+                    SellingPrice: item.SellingPrice,
+                    Status: item.Status,
+                    ViewCount: g.ViewCount,
+                    UniqueViewers: g.UniqueViewers,
+                    ContactClicks: g.ContactClicks
+                );
+            })
+            .ToList();
+
+        return new StorefrontAnalyticsReportDto(
+            Summary: summary,
+            DailyTrend: dailyTrend,
+            ReferrerBreakdown: referrerBreakdown,
+            TopViewedItems: topViewedItems
+        );
     }
 }

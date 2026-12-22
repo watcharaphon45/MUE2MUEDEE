@@ -101,7 +101,7 @@
       <div class="card cart-card">
         <div class="cart-header">
           <h2 class="card-title">รายการสินค้าในบิลขาย ({{ cartItems().length }} ชิ้น)</h2>
-          <button *ngIf="cartItems().length > 0" type="button" class="btn-text-danger" (click)="cartItems.set([])">
+          <button *ngIf="cartItems().length > 0" type="button" class="btn-text-danger" (click)="clearCart()">
             ล้างตะกร้า
           </button>
         </div>
@@ -120,15 +120,15 @@
               <tr>
                 <th class="table-text">สินค้า / Serial Number</th>
                 <th class="table-compact">เกรด</th>
-                <th class="table-money text-right">ราคาขาย (บาท)</th>
-                <th class="table-money text-right">ส่วนลด (บาท)</th>
-                <th class="table-money text-right">ยอดสุทธิ (บาท)</th>
-                <th class="table-money text-right">กำไรจริง (Profit)</th>
+                <th class="table-money text-right">ราคาขาย</th>
+                <th class="table-money text-right">ส่วนลด</th>
+                <th class="table-money text-right">ยอดสุทธิ</th>
+                <th class="table-money text-right">กำไรจริง</th>
                 <th class="table-actions text-center">ลบ</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let c of cartPager.pagedItems(); let i = index">
+              <tr *ngFor="let c of cartPager.pagedItems(); let i = index; trackBy: trackCartItem">
                 <td class="table-text">
                   <div class="flex items-center gap-2.5">
                     <div class="w-9 h-9 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
@@ -151,16 +151,67 @@
                   ฿{{ c.unitPrice | number:'1.0-0' }}
                 </td>
                 <td class="table-money text-right">
-                  <input
-                    type="number"
-                    [value]="c.discount"
-                    (input)="updateItemDiscount(cartPager.startIndex() + i, +$any($event.target).value)"
-                    min="0"
-                    class="discount-input"
-                  />
+                  <div class="discount-cell">
+                    <div class="discount-input-row">
+                      <div class="discount-mode-toggle" role="group" aria-label="รูปแบบส่วนลด">
+                        <button
+                          type="button"
+                          class="discount-mode-btn"
+                          [class.active]="getDiscountMode(c) === 'amount'"
+                          (click)="setItemDiscountMode(c.inventoryItem.id, 'amount')"
+                          title="ส่วนลดเป็นบาท"
+                        >฿</button>
+                        <button
+                          type="button"
+                          class="discount-mode-btn"
+                          [class.active]="getDiscountMode(c) === 'percent'"
+                          (click)="setItemDiscountMode(c.inventoryItem.id, 'percent')"
+                          title="ส่วนลดเป็นเปอร์เซ็นต์"
+                        >%</button>
+                      </div>
+                      <app-number
+                        currency
+                        [prefix]="getDiscountMode(c) === 'percent' ? '%' : '฿'"
+                        [placeholder]="getDiscountMode(c) === 'percent' ? '0' : '0.00'"
+                        [formControl]="getDiscountControl(c)"
+                        (focusout)="onDiscountBlur(c.inventoryItem.id)"
+                        class="discount-number-input"
+                      ></app-number>
+                    </div>
+                    <div class="discount-quick-actions">
+                      <ng-container *ngIf="getDiscountMode(c) === 'amount'; else percentPresets">
+                        <button
+                          *ngFor="let step of amountQuickSteps"
+                          type="button"
+                          class="discount-quick-btn"
+                          [disabled]="step < 0 ? c.discount <= 0 : c.discount >= c.unitPrice"
+                          (click)="adjustItemDiscountAmount(c.inventoryItem.id, step)"
+                        >{{ step > 0 ? '+' + step : step }}</button>
+                      </ng-container>
+                      <ng-template #percentPresets>
+                        <button
+                          *ngFor="let pct of percentQuickPresets"
+                          type="button"
+                          class="discount-quick-btn"
+                          [class.active]="c.discountInput === pct"
+                          (click)="applyItemDiscountPercent(c.inventoryItem.id, pct)"
+                        >{{ pct }}%</button>
+                      </ng-template>
+                      <button
+                        *ngIf="c.discount > 0"
+                        type="button"
+                        class="discount-quick-btn discount-quick-reset"
+                        (click)="clearItemDiscount(c.inventoryItem.id)"
+                        title="ล้างส่วนลดแถวนี้"
+                      >ล้าง</button>
+                    </div>
+                    <div *ngIf="getDiscountMode(c) === 'percent' && c.discount > 0" class="discount-percent-hint">
+                      ลด ฿{{ c.discount | number:'1.0-2' }}
+                    </div>
+                  </div>
                 </td>
                 <td class="table-money text-right font-bold text-gray-900 font-mono">
-                  ฿{{ c.subTotal | number:'1.0-0' }}
+                  ฿{{ c.subTotal | number:'1.0-2' }}
                 </td>
                 <td class="table-money text-right font-mono">
                   <span class="profit-chip" [class.profit-positive]="c.grossProfit > 0" [class.profit-negative]="c.grossProfit < 0">
@@ -189,7 +240,7 @@
 
         <!-- Mobile Cart Items Cards (< 769px) -->
         <div *ngIf="cartItems().length > 0" class="cart-mobile-list mobile-only">
-          <div *ngFor="let c of cartPager.pagedItems(); let i = index" class="cart-mobile-item">
+          <div *ngFor="let c of cartPager.pagedItems(); let i = index; trackBy: trackCartItem" class="cart-mobile-item">
             <!-- Top Row: Thumbnail + Product Info + Delete Button -->
             <div class="cart-mobile-item-top">
               <div class="w-12 h-12 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
@@ -228,16 +279,64 @@
                 <span class="cart-mobile-label">ราคาขาย:</span>
                 <span class="cart-mobile-val font-mono">฿{{ c.unitPrice | number:'1.0-0' }}</span>
               </div>
-              <div class="cart-mobile-discount-group">
-                <label [for]="'mobile-disc-' + (cartPager.startIndex() + i)" class="cart-mobile-label">ส่วนลด (฿):</label>
-                <input
-                  [id]="'mobile-disc-' + (cartPager.startIndex() + i)"
-                  type="number"
-                  [value]="c.discount"
-                  (input)="updateItemDiscount(cartPager.startIndex() + i, +$any($event.target).value)"
-                  min="0"
-                  class="discount-input-mobile"
-                />
+              <div class="cart-mobile-discount-panel">
+                <span class="cart-mobile-label">ส่วนลด ({{ getDiscountMode(c) === 'percent' ? '%' : '฿' }}):</span>
+                <div class="discount-input-row">
+                  <div class="discount-mode-toggle" role="group" aria-label="รูปแบบส่วนลด">
+                    <button
+                      type="button"
+                      class="discount-mode-btn"
+                      [class.active]="getDiscountMode(c) === 'amount'"
+                      (click)="setItemDiscountMode(c.inventoryItem.id, 'amount')"
+                      title="ส่วนลดเป็นบาท"
+                    >฿</button>
+                    <button
+                      type="button"
+                      class="discount-mode-btn"
+                      [class.active]="getDiscountMode(c) === 'percent'"
+                      (click)="setItemDiscountMode(c.inventoryItem.id, 'percent')"
+                      title="ส่วนลดเป็นเปอร์เซ็นต์"
+                    >%</button>
+                  </div>
+                  <app-number
+                    currency
+                    [prefix]="getDiscountMode(c) === 'percent' ? '%' : '฿'"
+                    [placeholder]="getDiscountMode(c) === 'percent' ? '0' : '0.00'"
+                    [formControl]="getDiscountControl(c)"
+                    (focusout)="onDiscountBlur(c.inventoryItem.id)"
+                    class="discount-number-input"
+                  ></app-number>
+                </div>
+                <div class="discount-quick-actions">
+                  <ng-container *ngIf="getDiscountMode(c) === 'amount'; else mobilePercentPresets">
+                    <button
+                      *ngFor="let step of amountQuickSteps"
+                      type="button"
+                      class="discount-quick-btn"
+                      [disabled]="step < 0 ? c.discount <= 0 : c.discount >= c.unitPrice"
+                      (click)="adjustItemDiscountAmount(c.inventoryItem.id, step)"
+                    >{{ step > 0 ? '+' + step : step }}</button>
+                  </ng-container>
+                  <ng-template #mobilePercentPresets>
+                    <button
+                      *ngFor="let pct of percentQuickPresets"
+                      type="button"
+                      class="discount-quick-btn"
+                      [class.active]="c.discountInput === pct"
+                      (click)="applyItemDiscountPercent(c.inventoryItem.id, pct)"
+                    >{{ pct }}%</button>
+                  </ng-template>
+                  <button
+                    *ngIf="c.discount > 0"
+                    type="button"
+                    class="discount-quick-btn discount-quick-reset"
+                    (click)="clearItemDiscount(c.inventoryItem.id)"
+                    title="ล้างส่วนลดแถวนี้"
+                  >ล้าง</button>
+                </div>
+                <div *ngIf="getDiscountMode(c) === 'percent' && c.discount > 0" class="discount-percent-hint">
+                  ลด ฿{{ c.discount | number:'1.0-2' }}
+                </div>
               </div>
             </div>
 
@@ -245,7 +344,7 @@
             <div class="cart-mobile-item-footer">
               <div class="cart-mobile-subtotal">
                 <span class="cart-mobile-label">ยอดสุทธิ:</span>
-                <span class="cart-mobile-subtotal-val font-mono">฿{{ c.subTotal | number:'1.0-0' }}</span>
+                <span class="cart-mobile-subtotal-val font-mono">฿{{ c.subTotal | number:'1.0-2' }}</span>
               </div>
               <span class="profit-chip" [class.profit-positive]="c.grossProfit > 0" [class.profit-negative]="c.grossProfit < 0">
                 +฿{{ c.grossProfit | number:'1.0-0' }}
@@ -265,7 +364,7 @@
         <h3 class="card-subtitle-bold">ข้อมูลลูกค้าผู้ซื้อ</h3>
         <form [formGroup]="customerForm" class="customer-form">
           <app-textbox
-            label="ชื่อลูกค้า *"
+            label="ชื่อลูกค้า"
             placeholder="ลูกค้าหน้าร้าน (Walk-in)"
             formControlName="customerName"
           ></app-textbox>
@@ -337,14 +436,14 @@
           <!-- Add Payment Tender Form -->
           <form [formGroup]="paymentForm" (ngSubmit)="addPayment()" class="payment-entry-form">
             <app-select
-              label="ช่องทางชำระ *"
+              label="ช่องทางชำระ"
               [options]="paymentMethodOptions"
               formControlName="paymentMethod"
             ></app-select>
 
             <app-number
               currency
-              label="จำนวนเงินที่รับ (บาท) *"
+              label="จำนวนเงินที่รับ (บาท)"
               formControlName="amount"
             ></app-number>
 

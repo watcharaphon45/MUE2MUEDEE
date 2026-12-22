@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpEventType, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpEventType, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { retry, switchMap } from 'rxjs';
+import { SILENT_HTTP_REQUEST } from '../http/http-context';
 import { LoadingService } from '../loading/loading.service';
 import { loadingInterceptor } from './loading.interceptor';
 
@@ -84,5 +85,16 @@ describe('Global request loading', () => {
     expect(loading.pendingRequests()).toBe(1);
     second();
     expect(loading.pendingRequests()).toBe(0);
+  });
+
+  it('ignores requests marked with SILENT_HTTP_REQUEST', () => {
+    const loading = TestBed.inject(LoadingService);
+    TestBed.inject(HttpClient).post('/api/catalog/ABCCAM/track', {}, {
+      context: new HttpContext().set(SILENT_HTTP_REQUEST, true)
+    }).subscribe();
+    expect(loading.pendingRequests()).toBe(0);
+    expect(loading.isLoading()).toBe(false);
+    TestBed.inject(HttpTestingController).expectOne('/api/catalog/ABCCAM/track').flush({});
+    expect(loading.isLoading()).toBe(false);
   });
 });

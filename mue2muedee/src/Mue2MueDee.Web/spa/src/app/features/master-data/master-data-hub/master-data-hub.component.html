@@ -592,7 +592,7 @@
           @if (activeTab() === 'brands') {
             <form [formGroup]="brandForm" class="space-y-4">
               <app-textbox
-                label="ชื่อแบรนด์สินค้า *"
+                label="ชื่อแบรนด์สินค้า"
                 placeholder="เช่น Sony, Canon, Fujifilm, Nikon"
                 formControlName="name"
               ></app-textbox>
@@ -623,13 +623,13 @@
           @if (activeTab() === 'categories') {
             <form [formGroup]="categoryForm" class="space-y-4">
               <app-textbox
-                label="ชื่อหมวดหมู่สินค้า *"
+                label="ชื่อหมวดหมู่สินค้า"
                 placeholder="เช่น กล้อง Mirrorless, เลนส์ Prime, เลนส์ Zoom"
                 formControlName="name"
               ></app-textbox>
 
               <app-select
-                label="ประเภทอุปกรณ์ *"
+                label="ประเภทอุปกรณ์"
                 [options]="categoryTypeOptions"
                 formControlName="type"
               ></app-select>
@@ -655,20 +655,20 @@
             <form [formGroup]="gradeForm" class="space-y-4">
               <div class="grid grid-cols-2 gap-3">
                 <app-textbox
-                  label="รหัสเกรด (Grade Code) *"
+                  label="รหัสเกรด (Grade Code)"
                   placeholder="เช่น S, A, B, C, D"
                   formControlName="gradeCode"
                 ></app-textbox>
 
                 <app-number
-                  label="ลำดับการแสดงผล *"
+                  label="ลำดับการแสดงผล"
                   placeholder="1, 2, 3..."
                   formControlName="sortOrder"
                 ></app-number>
               </div>
 
               <app-textbox
-                label="ชื่อเกรดสภาพ *"
+                label="ชื่อเกรดสภาพ"
                 placeholder="เช่น สภาพนางฟ้า 98-100%, สภาพดี 90-95%"
                 formControlName="gradeName"
               ></app-textbox>
@@ -694,14 +694,14 @@
             <form [formGroup]="productForm" class="space-y-4">
               <div class="grid grid-cols-2 gap-3">
                 <app-select
-                  label="แบรนด์สินค้า *"
+                  label="แบรนด์สินค้า"
                   placeholder="เลือกแบรนด์"
                   [options]="brandSelectOptions()"
                   formControlName="brandId"
                 ></app-select>
 
                 <app-select
-                  label="หมวดหมู่สินค้า *"
+                  label="หมวดหมู่สินค้า"
                   placeholder="เลือกหมวดหมู่"
                   [options]="categorySelectOptions()"
                   formControlName="categoryId"
@@ -709,14 +709,14 @@
               </div>
 
               <app-textbox
-                label="ชื่อรุ่นสินค้า (Model Name) *"
+                label="ชื่อรุ่นสินค้า (Model Name)"
                 placeholder="เช่น EOS R6 Mark II, A7 IV, Z6 II"
                 formControlName="modelName"
               ></app-textbox>
 
               <div class="grid grid-cols-2 gap-3">
                 <app-textbox
-                  label="รหัสสินค้ามาสเตอร์ (SKU / Code) *"
+                  label="รหัสสินค้ามาสเตอร์ (SKU / Code)"
                   placeholder="เช่น CAN-R6M2, SONY-A7M4"
                   formControlName="productCode"
                 ></app-textbox>
@@ -756,20 +756,20 @@
           @if (activeTab() === 'customers') {
             <form [formGroup]="customerForm" class="space-y-4">
               <app-select
-                label="ประเภทลูกค้า / ผู้ขาย *"
+                label="ประเภทลูกค้า / ผู้ขาย"
                 [options]="customerTypeOptions"
                 formControlName="customerType"
               ></app-select>
 
               <div class="grid grid-cols-2 gap-3">
                 <app-textbox
-                  label="ชื่อ-นามสกุล / ชื่อร้านค้า *"
+                  label="ชื่อ-นามสกุล / ชื่อร้านค้า"
                   placeholder="เช่น สมชาย ใจดี"
                   formControlName="name"
                 ></app-textbox>
 
                 <app-textbox
-                  label="เบอร์โทรศัพท์ *"
+                  label="เบอร์โทรศัพท์"
                   placeholder="เช่น 0812345678"
                   formControlName="phone"
                 ></app-textbox>

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { TextboxComponent } from '../components/textbox/textbox.component';
 import { ValidationFormFixture } from './testing/validation-form.fixture';
 
 describe('Shared form field validation', () => {
@@ -88,5 +89,18 @@ describe('Shared form field validation', () => {
     component.explicitError.set('ชื่อนี้ถูกใช้แล้ว');
     fixture.detectChanges();
     expect(root.querySelector('app-textbox')!.textContent).toContain('ชื่อนี้ถูกใช้แล้ว');
+  });
+
+  it('never renders duplicate asterisks when a required field label already ends with *', () => {
+    const textboxFixture = TestBed.createComponent(TextboxComponent);
+    textboxFixture.componentInstance.label = 'ชื่อลูกค้า *';
+    textboxFixture.componentInstance.required = true;
+    textboxFixture.detectChanges();
+    const labelText = (textboxFixture.nativeElement as HTMLElement)
+      .querySelector('label')!
+      .textContent!
+      .replace(/\s+/g, ' ')
+      .trim();
+    expect(labelText).toBe('ชื่อลูกค้า *');
   });
 });

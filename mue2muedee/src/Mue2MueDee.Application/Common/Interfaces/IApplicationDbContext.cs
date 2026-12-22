@@ -33,6 +33,7 @@ public interface IApplicationDbContext
     DbSet<SaleItem> SaleItems { get; }
     DbSet<SalePayment> SalePayments { get; }
     DbSet<StickerTemplate> StickerTemplates { get; }
+    DbSet<StorefrontVisit> StorefrontVisits { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

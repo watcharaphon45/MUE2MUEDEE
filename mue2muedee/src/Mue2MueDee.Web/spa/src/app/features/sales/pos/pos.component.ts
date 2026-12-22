@@ -2,6 +2,7 @@ import { TablePaginationComponent } from '../../../shared/components/table-pagin
 import { ActionDialogService } from '../../../shared/components/action-dialog/action-dialog.service';
 import {
   Component,
+  DestroyRef,
   OnInit,
   OnDestroy,
   inject,
@@ -10,6 +11,7 @@ import {
   ViewChild,
   ElementRef
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -25,10 +27,14 @@ import {
   StatusBadgeComponent
 } from '../../../shared/components';
 
+type DiscountMode = 'amount' | 'percent';
+
 interface CartItem {
   inventoryItem: InventoryItem;
   unitPrice: number;
   discount: number;
+  discountMode?: DiscountMode;
+  discountInput?: number | null;
   subTotal: number;
   grossProfit: number;
   marginPercentage: number;
@@ -67,6 +73,7 @@ export class PosComponent implements OnInit, OnDestroy {
   private readonly dialogs = inject(ActionDialogService);
   protected readonly saleService = inject(SaleService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   @ViewChild('scanVideo') scanVideoRef?: ElementRef<HTMLVideoElement>;
   @ViewChild('searchInputRef') searchInputRef?: ElementRef<HTMLInputElement>;
@@ -94,6 +101,10 @@ export class PosComponent implements OnInit, OnDestroy {
   // Cart
   cartItems = signal<CartItem[]>([]);
   readonly cartItemKey = (item: CartItem): string => item.inventoryItem.id;
+  readonly trackCartItem = (_index: number, item: CartItem): string => item.inventoryItem.id;
+  readonly amountQuickSteps = [-100, 100, 500] as const;
+  readonly percentQuickPresets = [5, 10, 15] as const;
+  private readonly discountControls = new Map<string, FormControl<number | null>>();
 
   // Customer Form
   customerForm = new FormGroup({
@@ -202,12 +213,15 @@ export class PosComponent implements OnInit, OnDestroy {
       inventoryItem: item,
       unitPrice,
       discount,
+      discountMode: 'amount',
+      discountInput: 0,
       subTotal,
       grossProfit,
       marginPercentage: margin,
       warrantyDays: 30
     };
 
+    this.getDiscountControl(cartItem).setValue(0, { emitEvent: false });
     this.cartItems.update(items => [...items, cartItem]);
     this.searchResults.update(res => res.filter(r => r.id !== item.id));
     this.searchQuery.setValue('');
@@ -220,22 +234,152 @@ export class PosComponent implements OnInit, OnDestroy {
     }
   }
 
-  updateItemDiscount(index: number, discount: number): void {
-    this.cartItems.update(items => {
-      const copy = [...items];
-      const target = { ...copy[index] };
-      target.discount = Math.max(0, discount);
-      target.subTotal = Math.max(0, target.unitPrice - target.discount);
-      target.grossProfit = target.subTotal - target.inventoryItem.actualCost;
+  private roundCurrency(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
+  }
+
+  getDiscountMode(item: CartItem): DiscountMode {
+    return item.discountMode ?? 'amount';
+  }
+
+  getDiscountControl(item: CartItem): FormControl<number | null> {
+    const id = item.inventoryItem.id;
+    let control = this.discountControls.get(id);
+    if (!control) {
+      control = new FormControl<number | null>(item.discountInput ?? item.discount);
+      control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(val => {
+        this.updateItemDiscountById(id, val);
+      });
+      this.discountControls.set(id, control);
+    }
+    return control;
+  }
+
+  updateItemDiscountById(inventoryItemId: string, rawInput: number | null): void {
+    const items = this.cartItems();
+    const index = items.findIndex(item => item.inventoryItem.id === inventoryItemId);
+    if (index === -1) return;
+
+    const current = items[index];
+    const mode: DiscountMode = current.discountMode ?? 'amount';
+    const numeric = rawInput === null || !Number.isFinite(rawInput) ? 0 : rawInput;
+
+    let clampedInput: number;
+    let bahtDiscount: number;
+    if (mode === 'percent') {
+      clampedInput = this.roundCurrency(Math.min(100, Math.max(0, numeric)));
+      bahtDiscount = this.roundCurrency(Math.min(current.unitPrice, (current.unitPrice * clampedInput) / 100));
+    } else {
+      clampedInput = this.roundCurrency(Math.min(current.unitPrice, Math.max(0, numeric)));
+      bahtDiscount = clampedInput;
+    }
+
+    this.cartItems.update(list => {
+      const copy = [...list];
+      const idx = copy.findIndex(item => item.inventoryItem.id === inventoryItemId);
+      if (idx === -1) return list;
+      const target = { ...copy[idx] };
+      target.discountMode = mode;
+      target.discountInput = rawInput === null ? null : clampedInput;
+      target.discount = bahtDiscount;
+      target.subTotal = this.roundCurrency(Math.max(0, target.unitPrice - bahtDiscount));
+      target.grossProfit = this.roundCurrency(target.subTotal - target.inventoryItem.actualCost);
       target.marginPercentage = target.subTotal > 0 ? Math.round((target.grossProfit / target.subTotal) * 10000) / 100 : 0;
-      copy[index] = target;
+      copy[idx] = target;
       return copy;
     });
+
+    if (rawInput !== null) {
+      this.discountControls.get(inventoryItemId)?.setValue(clampedInput, { emitEvent: false });
+    }
 
     this.updatePaymentSuggestion();
   }
 
+  updateItemDiscount(index: number, discount: number | null): void {
+    const item = this.cartItems()[index];
+    if (!item) return;
+    this.updateItemDiscountById(item.inventoryItem.id, discount);
+  }
+
+  setItemDiscountMode(inventoryItemId: string, mode: DiscountMode): void {
+    const current = this.cartItems().find(item => item.inventoryItem.id === inventoryItemId);
+    if (!current || (current.discountMode ?? 'amount') === mode) return;
+
+    let nextInput: number;
+    let bahtDiscount: number;
+    if (mode === 'percent') {
+      nextInput = current.unitPrice > 0
+        ? this.roundCurrency(Math.min(100, Math.max(0, (current.discount / current.unitPrice) * 100)))
+        : 0;
+      bahtDiscount = this.roundCurrency(Math.min(current.unitPrice, (current.unitPrice * nextInput) / 100));
+    } else {
+      nextInput = this.roundCurrency(Math.min(current.unitPrice, Math.max(0, current.discount)));
+      bahtDiscount = nextInput;
+    }
+
+    this.cartItems.update(list => {
+      const copy = [...list];
+      const idx = copy.findIndex(item => item.inventoryItem.id === inventoryItemId);
+      if (idx === -1) return list;
+      const target = { ...copy[idx] };
+      target.discountMode = mode;
+      target.discountInput = nextInput;
+      target.discount = bahtDiscount;
+      target.subTotal = this.roundCurrency(Math.max(0, target.unitPrice - bahtDiscount));
+      target.grossProfit = this.roundCurrency(target.subTotal - target.inventoryItem.actualCost);
+      target.marginPercentage = target.subTotal > 0 ? Math.round((target.grossProfit / target.subTotal) * 10000) / 100 : 0;
+      copy[idx] = target;
+      return copy;
+    });
+
+    this.discountControls.get(inventoryItemId)?.setValue(nextInput, { emitEvent: false });
+    this.updatePaymentSuggestion();
+  }
+
+  adjustItemDiscountAmount(inventoryItemId: string, delta: number): void {
+    const current = this.cartItems().find(item => item.inventoryItem.id === inventoryItemId);
+    if (!current) return;
+    if ((current.discountMode ?? 'amount') !== 'amount') {
+      this.setItemDiscountMode(inventoryItemId, 'amount');
+    }
+    const latest = this.cartItems().find(item => item.inventoryItem.id === inventoryItemId);
+    if (!latest) return;
+    const next = this.roundCurrency(Math.min(latest.unitPrice, Math.max(0, latest.discount + delta)));
+    this.updateItemDiscountById(inventoryItemId, next);
+  }
+
+  applyItemDiscountPercent(inventoryItemId: string, percent: number): void {
+    const current = this.cartItems().find(item => item.inventoryItem.id === inventoryItemId);
+    if (!current) return;
+    if ((current.discountMode ?? 'amount') !== 'percent') {
+      this.setItemDiscountMode(inventoryItemId, 'percent');
+    }
+    this.updateItemDiscountById(inventoryItemId, percent);
+  }
+
+  clearItemDiscount(inventoryItemId: string): void {
+    this.updateItemDiscountById(inventoryItemId, 0);
+  }
+
+  onDiscountBlur(inventoryItemId: string): void {
+    const item = this.cartItems().find(c => c.inventoryItem.id === inventoryItemId);
+    if (item && item.discountInput === null) {
+      this.updateItemDiscountById(inventoryItemId, 0);
+    }
+  }
+
+  clearCart(): void {
+    this.cartItems.set([]);
+    this.discountControls.clear();
+    this.updatePaymentSuggestion();
+  }
+
   removeFromCart(index: number): void {
+    const removed = this.cartItems()[index];
+    if (removed) {
+      this.discountControls.delete(removed.inventoryItem.id);
+    }
     this.cartItems.update(items => items.filter((_, i) => i !== index));
     this.updatePaymentSuggestion();
   }
@@ -340,6 +484,7 @@ export class PosComponent implements OnInit, OnDestroy {
 
   resetForm(): void {
     this.cartItems.set([]);
+    this.discountControls.clear();
     this.payments.set([]);
     this.customerForm.reset({
       customerName: 'ลูกค้าหน้าร้าน (Walk-in)',

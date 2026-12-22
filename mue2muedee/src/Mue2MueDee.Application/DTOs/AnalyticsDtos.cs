@@ -25,7 +25,10 @@ public record DashboardMetricsDto(
     decimal? AverageProfitMarginThisMonth,
     decimal? DeadCapitalCost,
     IReadOnlyList<RecentSaleDto> RecentSales,
-    IReadOnlyList<RecentPurchaseDto> RecentPurchases
+    IReadOnlyList<RecentPurchaseDto> RecentPurchases,
+    int StorefrontViewsToday = 0,
+    int StorefrontViewsLast30Days = 0,
+    int StorefrontUniqueVisitorsLast30Days = 0
 );
 
 public record RecentSaleDto(
@@ -154,4 +157,54 @@ public record SalesReportDto(
     IReadOnlyList<PaymentMethodBreakdownDto> PaymentBreakdown,
     IReadOnlyList<DailySalesTrendDto> DailyTrend,
     IReadOnlyList<SalesReportOrderDto> Orders
+);
+
+public record StorefrontTrafficSummaryDto(
+    int TodayViews,
+    int TodayUniqueVisitors,
+    int Last7DaysViews,
+    int Last7DaysUniqueVisitors,
+    int Last30DaysViews,
+    int Last30DaysUniqueVisitors,
+    int TotalViews,
+    int TotalUniqueVisitors,
+    int PeriodStoreViews,
+    int PeriodUniqueVisitors,
+    int PeriodItemViews,
+    int PeriodContactClicks
+);
+
+public record DailyStorefrontTrafficDto(
+    string DateString,
+    DateTime Date,
+    int StoreViews,
+    int UniqueVisitors,
+    int ItemViews,
+    int ContactClicks
+);
+
+public record StorefrontReferrerBreakdownDto(
+    string Source,
+    int ViewCount,
+    decimal Percentage
+);
+
+public record TopViewedItemDto(
+    Guid InventoryItemId,
+    string Sku,
+    string BrandName,
+    string ModelName,
+    string? ImageUrl,
+    decimal SellingPrice,
+    InventoryStatus Status,
+    int ViewCount,
+    int UniqueViewers,
+    int ContactClicks
+);
+
+public record StorefrontAnalyticsReportDto(
+    StorefrontTrafficSummaryDto Summary,
+    IReadOnlyList<DailyStorefrontTrafficDto> DailyTrend,
+    IReadOnlyList<StorefrontReferrerBreakdownDto> ReferrerBreakdown,
+    IReadOnlyList<TopViewedItemDto> TopViewedItems
 );

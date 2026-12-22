@@ -37,6 +37,11 @@ export abstract class FormField implements OnInit, AfterViewInit {
     return this.errorMessage || validationMessage(this.ngControl?.control ?? null, this.label);
   }
 
+  get displayLabel(): string {
+    const raw = this.label ?? '';
+    return this.isRequired ? raw.replace(/\s*\*+\s*$/, '').trim() : raw;
+  }
+
   get isRequired(): boolean {
     const control = this.ngControl?.control;
     return this.required || !!control?.hasValidator(Validators.required) || !!control?.hasValidator(Validators.requiredTrue);

@@ -64,7 +64,7 @@
       <div class="form-grid">
         <div class="col-span-2">
           <app-select
-            label="เลือกลูกค้า / ผู้ขายสินค้าเข้า *"
+            label="เลือกลูกค้า / ผู้ขายสินค้าเข้า"
             placeholder="-- ค้นหาและเลือกลูกค้า --"
             [options]="customerOptions()"
             formControlName="customerId"
@@ -100,7 +100,7 @@
       <div class="form-grid">
         <div class="col-span-2">
           <app-select
-            label="เลือกรุ่นสินค้ามาสเตอร์ *"
+            label="เลือกรุ่นสินค้ามาสเตอร์"
             placeholder="-- เลือกรุ่นกล้องหรือเลนส์ --"
             [options]="productOptions()"
             formControlName="productId"
@@ -109,14 +109,14 @@
         </div>
 
         <app-textbox
-          label="Serial Number ประจำตัวกล้อง/เลนส์ *"
+          label="Serial Number ประจำตัวกล้อง/เลนส์"
           placeholder="เช่น 4829103"
           formControlName="serialNumber"
           [errorMessage]="step2Form.controls.serialNumber.touched && step2Form.controls.serialNumber.errors?.['required'] ? 'กรุณาระบุ Serial Number' : ''"
         ></app-textbox>
 
         <app-select
-          label="เกรดสภาพสินค้าเบื้องต้น *"
+          label="เกรดสภาพสินค้าเบื้องต้น"
           placeholder="เลือกเกรด"
           [options]="gradeOptions()"
           formControlName="conditionGradeId"
@@ -210,7 +210,7 @@
       <form [formGroup]="step3Form" class="appraisal-form">
         <app-number
           currency
-          label="ราคาขายคาดการณ์หน้าร้าน (Expected Sale Price) *"
+          label="ราคาขายคาดการณ์หน้าร้าน (Expected Sale Price)"
           placeholder="เช่น 30,000.00"
           formControlName="expectedSalePrice"
           [errorMessage]="step3Form.controls.expectedSalePrice.touched && step3Form.controls.expectedSalePrice.errors?.['required'] ? 'กรุณาระบุราคาขายคาดการณ์' : ''"
@@ -240,7 +240,7 @@
         <div class="offer-input-box">
           <app-number
             currency
-            label="ราคาที่ร้านเสนอซื้อลูกค้า (Offer Price) *"
+            label="ราคาที่ร้านเสนอซื้อลูกค้า (Offer Price)"
             placeholder="0.00"
             formControlName="offeredPrice"
             [errorMessage]="step3Form.controls.offeredPrice.touched && step3Form.controls.offeredPrice.errors?.['required'] ? 'กรุณาระบุราคาเสนอซื้อ' : ''"
@@ -363,14 +363,14 @@
       <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()" class="payment-form">
         <div class="form-grid">
           <app-select
-            label="ช่องทางการจ่ายเงิน *"
+            label="ช่องทางการจ่ายเงิน"
             [options]="paymentMethodOptions"
             formControlName="paymentMethod"
           ></app-select>
 
           <app-number
             currency
-            label="จำนวนเงินที่จ่ายจริง (บาท) *"
+            label="จำนวนเงินที่จ่ายจริง (บาท)"
             placeholder="0.00"
             formControlName="amount"
           ></app-number>

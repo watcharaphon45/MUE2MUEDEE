@@ -30,6 +30,6 @@ function check(directory) {
   }
 }
 check(root);
-assert.equal(tables, 20, 'Review the coverage list when adding a new table');
+assert.equal(tables, 21, 'Review the coverage list when adding a new table');
 assert.equal(printed, 2, 'Review printed document coverage');
 console.log(`Checked ${tables} interactive tables and ${printed} complete printed tables.`);

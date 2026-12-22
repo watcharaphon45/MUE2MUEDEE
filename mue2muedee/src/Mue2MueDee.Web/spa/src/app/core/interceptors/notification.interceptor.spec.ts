@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { SILENT_HTTP_REQUEST } from '../http/http-context';
 import { LoadingService } from '../loading/loading.service';
 import { NotificationService } from '../notifications/notification.service';
 import { loadingInterceptor } from './loading.interceptor';
@@ -76,5 +77,19 @@ describe('API action notifications', () => {
     TestBed.inject(HttpTestingController).expectOne('/api/auth/refresh').flush({ success: true, message: 'ต่ออายุเซสชันแล้ว' });
     TestBed.tick();
     expect(TestBed.inject(NotificationService).items()).toEqual([]);
+  });
+
+  it('ignores silent requests on both success and error', () => {
+    const http = TestBed.inject(HttpClient);
+    const controller = TestBed.inject(HttpTestingController);
+    const notifications = TestBed.inject(NotificationService);
+    const context = new HttpContext().set(SILENT_HTTP_REQUEST, true);
+
+    http.post('/api/catalog/ABCCAM/track', {}, { context }).subscribe();
+    controller.expectOne('/api/catalog/ABCCAM/track').flush({ success: true, message: 'บันทึกสถิติแล้ว' });
+    http.post('/api/catalog/ABCCAM/track', {}, { context }).subscribe({ error: () => {} });
+    controller.expectOne('/api/catalog/ABCCAM/track').flush({ message: 'ล้มเหลว' }, { status: 500, statusText: 'Error' });
+    TestBed.tick();
+    expect(notifications.items()).toEqual([]);
   });
 });

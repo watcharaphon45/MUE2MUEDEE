@@ -156,7 +156,7 @@
       <table class="app-table inventory-table">
       <thead>
         <tr>
-          <th class="table-check w-10 text-center">
+          <th class="table-check text-center">
             <input
               type="checkbox"
               [checked]="isAllSelected()"
@@ -217,7 +217,7 @@
                 <span *ngIf="!item.productImageUrl" class="material-icons-outlined text-slate-400 text-lg">photo_camera</span>
               </div>
               <div class="item-name-cell min-w-0">
-                <span class="model-name truncate">{{ item.productModelName }}</span>
+                <span class="model-name">{{ item.productModelName }}</span>
                 <span class="brand-category">{{ item.brandName }} • {{ item.categoryName }}</span>
               </div>
             </div>

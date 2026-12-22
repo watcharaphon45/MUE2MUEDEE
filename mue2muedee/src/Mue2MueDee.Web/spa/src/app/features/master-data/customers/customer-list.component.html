@@ -105,7 +105,7 @@
         <div class="modal-grid">
           <div class="col-span-2">
             <app-textbox
-              label="ชื่อ - นามสกุล *"
+              label="ชื่อ - นามสกุล"
               placeholder="เช่น คุณสมชาย กล้องดี"
               formControlName="name"
               [errorMessage]="form.controls.name.touched && form.controls.name.errors?.['required'] ? 'กรุณาระบุชื่อลูกค้า' : ''"
@@ -113,14 +113,14 @@
           </div>
 
           <app-textbox
-            label="เบอร์โทรศัพท์ *"
+            label="เบอร์โทรศัพท์"
             placeholder="เช่น 0812345678"
             formControlName="phone"
             [errorMessage]="form.controls.phone.touched && form.controls.phone.errors?.['required'] ? 'กรุณาระบุเบอร์โทรศัพท์' : ''"
           ></app-textbox>
 
           <app-select
-            label="ประเภทลูกค้า *"
+            label="ประเภทลูกค้า"
             placeholder="เลือกประเภท"
             [options]="customerTypeOptions"
             formControlName="customerType"

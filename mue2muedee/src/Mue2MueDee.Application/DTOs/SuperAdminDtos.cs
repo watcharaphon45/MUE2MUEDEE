@@ -32,12 +32,17 @@ public record SuperAdminStoreListItemDto(
     string? OwnerUsername,
     string? OwnerEmail,
     string? OwnerPhoneNumber,
-    int TotalUsersCount
+    int TotalUsersCount,
+    int StorefrontViewsLast30Days = 0,
+    int StorefrontTotalViews = 0,
+    int StorefrontUniqueVisitorsLast30Days = 0
 );
 
 public record SuperAdminStatsDto(
     int TotalStores,
     int ActiveStores,
     int TotalOwners,
-    int TotalUsers
+    int TotalUsers,
+    int TotalStorefrontViewsLast30Days = 0,
+    int TotalStorefrontViews = 0
 );

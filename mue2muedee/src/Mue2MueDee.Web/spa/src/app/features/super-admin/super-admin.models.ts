@@ -28,6 +28,9 @@ export interface SuperAdminStoreItem {
   ownerEmail?: string;
   ownerPhoneNumber?: string;
   totalUsersCount: number;
+  storefrontViewsLast30Days?: number;
+  storefrontTotalViews?: number;
+  storefrontUniqueVisitorsLast30Days?: number;
 }
 
 export interface SuperAdminStats {
@@ -35,4 +38,6 @@ export interface SuperAdminStats {
   activeStores: number;
   totalOwners: number;
   totalUsers: number;
+  totalStorefrontViewsLast30Days?: number;
+  totalStorefrontViews?: number;
 }

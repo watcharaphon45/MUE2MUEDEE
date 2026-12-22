@@ -104,3 +104,53 @@ export interface StockAgingReport {
   buckets: AgingBucketSummary[];
   agingItems: AgingItemDetail[];
 }
+
+export interface StorefrontTrafficSummary {
+  todayViews: number;
+  todayUniqueVisitors: number;
+  last7DaysViews: number;
+  last7DaysUniqueVisitors: number;
+  last30DaysViews: number;
+  last30DaysUniqueVisitors: number;
+  totalViews: number;
+  totalUniqueVisitors: number;
+  periodStoreViews: number;
+  periodUniqueVisitors: number;
+  periodItemViews: number;
+  periodContactClicks: number;
+}
+
+export interface DailyStorefrontTraffic {
+  dateString: string;
+  date: string;
+  storeViews: number;
+  uniqueVisitors: number;
+  itemViews: number;
+  contactClicks: number;
+}
+
+export interface StorefrontReferrerBreakdown {
+  source: string;
+  viewCount: number;
+  percentage: number;
+}
+
+export interface TopViewedItem {
+  inventoryItemId: string;
+  sku: string;
+  brandName: string;
+  modelName: string;
+  imageUrl?: string | null;
+  sellingPrice: number;
+  status: string;
+  viewCount: number;
+  uniqueViewers: number;
+  contactClicks: number;
+}
+
+export interface StorefrontAnalyticsReport {
+  summary: StorefrontTrafficSummary;
+  dailyTrend: DailyStorefrontTraffic[];
+  referrerBreakdown: StorefrontReferrerBreakdown[];
+  topViewedItems: TopViewedItem[];
+}

@@ -527,20 +527,20 @@
 
       <form [formGroup]="costItemForm" (ngSubmit)="submitAddCostItem()" class="modal-body">
         <app-select
-          label="ประเภทค่าใช้จ่าย *"
+          label="ประเภทค่าใช้จ่าย"
           [options]="costTypeOptions"
           formControlName="costType"
         ></app-select>
 
         <app-number
           currency
-          label="จำนวนเงินต้นทุนเพิ่มเติม (บาท) *"
+          label="จำนวนเงินต้นทุนเพิ่มเติม (บาท)"
           placeholder="0.00"
           formControlName="amount"
         ></app-number>
 
         <app-textbox
-          label="รายละเอียด / เหตุผล *"
+          label="รายละเอียด / เหตุผล"
           placeholder="เช่น ค่าล้างเซนเซอร์รา, ค่าเปลี่ยนยางบวม, ค่าขนส่ง"
           formControlName="description"
         ></app-textbox>
@@ -579,13 +579,13 @@
       <form [formGroup]="updatePriceForm" (ngSubmit)="submitUpdatePrice()" class="modal-body">
         <app-number
           currency
-          label="ราคาขายใหม่ (บาท) *"
+          label="ราคาขายใหม่ (บาท)"
           placeholder="0.00"
           formControlName="newPrice"
         ></app-number>
 
         <app-textbox
-          label="เหตุผลการปรับราคา *"
+          label="เหตุผลการปรับราคา"
           placeholder="เช่น ปรับราคาตามโปรโมชั่น, ลดราคาตามอายุสต็อก 60 วัน"
           formControlName="reason"
         ></app-textbox>
@@ -611,7 +611,7 @@
 
       <form [formGroup]="statusForm" (ngSubmit)="submitChangeStatus()" class="modal-body">
         <app-select
-          label="สถานะใหม่ *"
+          label="สถานะใหม่"
           placeholder="เลือกสถานะ"
           [options]="statusOptions"
           formControlName="newStatus"

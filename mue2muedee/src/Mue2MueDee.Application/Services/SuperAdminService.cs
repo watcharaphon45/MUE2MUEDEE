@@ -16,23 +16,31 @@ public interface ISuperAdminService
 
 public class SuperAdminService : ISuperAdminService
 {
+    private static readonly TimeSpan BusinessOffset = TimeSpan.FromHours(7);
     private readonly IApplicationDbContext _context;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ICurrentUser _currentUser;
+    private readonly TimeProvider _timeProvider;
 
     public SuperAdminService(
         IApplicationDbContext context,
         IPasswordHasher passwordHasher,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        TimeProvider? timeProvider = null)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _currentUser = currentUser;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<List<SuperAdminStoreListItemDto>> GetStoresAsync(CancellationToken ct = default)
     {
         EnsureSuperAdmin();
+
+        var businessNow = _timeProvider.GetUtcNow().ToOffset(BusinessOffset);
+        var startOfToday = new DateTimeOffset(businessNow.Year, businessNow.Month, businessNow.Day, 0, 0, 0, BusinessOffset).ToUniversalTime();
+        var startOf30Days = startOfToday.AddDays(-29);
 
         var stores = await _context.Stores
             .AsNoTracking()
@@ -41,10 +49,29 @@ public class SuperAdminService : ISuperAdminService
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
 
+        var visitRows = await _context.StorefrontVisits
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(v => v.EventType == StorefrontEventType.StoreView)
+            .Select(v => new { v.StoreId, v.VisitedAt, v.VisitorHash })
+            .ToListAsync(ct);
+
+        var visitStats = visitRows
+            .GroupBy(v => v.StoreId)
+            .ToDictionary(
+                g => g.Key,
+                g => new
+                {
+                    Total = g.Count(),
+                    Last30Days = g.Count(v => v.VisitedAt >= startOf30Days),
+                    UniqueLast30Days = g.Where(v => v.VisitedAt >= startOf30Days).Select(v => v.VisitorHash).Distinct().Count()
+                });
+
         return stores.Select(s =>
         {
             var ownerUs = s.UserStores.FirstOrDefault(us => us.Role == StoreRole.Owner && us.IsActive);
             var owner = ownerUs?.User;
+            visitStats.TryGetValue(s.Id, out var stats);
 
             return new SuperAdminStoreListItemDto(
                 s.Id,
@@ -61,7 +88,10 @@ public class SuperAdminService : ISuperAdminService
                 owner?.Username,
                 owner?.Email,
                 owner?.PhoneNumber,
-                s.UserStores.Count(us => us.IsActive)
+                s.UserStores.Count(us => us.IsActive),
+                stats?.Last30Days ?? 0,
+                stats?.Total ?? 0,
+                stats?.UniqueLast30Days ?? 0
             );
         }).ToList();
     }
@@ -197,8 +227,26 @@ public class SuperAdminService : ISuperAdminService
             .Distinct()
             .CountAsync(ct);
         var totalUsers = await _context.Users.CountAsync(ct);
+        var businessNow = _timeProvider.GetUtcNow().ToOffset(BusinessOffset);
+        var startOfToday = new DateTimeOffset(businessNow.Year, businessNow.Month, businessNow.Day, 0, 0, 0, BusinessOffset).ToUniversalTime();
+        var startOf30Days = startOfToday.AddDays(-29);
 
-        return new SuperAdminStatsDto(totalStores, activeStores, totalOwners, totalUsers);
+        var totalStorefrontViews = await _context.StorefrontVisits
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(v => v.EventType == StorefrontEventType.StoreView, ct);
+        var totalStorefrontViewsLast30Days = await _context.StorefrontVisits
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(v => v.EventType == StorefrontEventType.StoreView && v.VisitedAt >= startOf30Days, ct);
+
+        return new SuperAdminStatsDto(
+            totalStores,
+            activeStores,
+            totalOwners,
+            totalUsers,
+            totalStorefrontViewsLast30Days,
+            totalStorefrontViews);
     }
 
     private void EnsureSuperAdmin()

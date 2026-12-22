@@ -187,14 +187,14 @@
       <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()" class="modal-body">
         <div *ngIf="feedback()?.type === 'error'" class="alert-box alert-error" role="alert">{{ feedback()?.text }}</div>
         <app-select
-          label="ช่องทางการจ่ายเงิน *"
+          label="ช่องทางการจ่ายเงิน"
           [options]="paymentMethodOptions"
           formControlName="paymentMethod"
         ></app-select>
 
         <app-number
           currency
-          label="จำนวนเงินที่จ่าย (บาท) *"
+          label="จำนวนเงินที่จ่าย (บาท)"
           formControlName="amount"
         ></app-number>
 

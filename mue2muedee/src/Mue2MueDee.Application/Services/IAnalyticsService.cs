@@ -9,4 +9,5 @@ public interface IAnalyticsService
     Task<SalesReportDto> GetSalesReportAsync(SalesReportQuery query);
     Task<byte[]> ExportSalesReportCsvAsync(SalesReportQuery query);
     Task<byte[]> ExportStockAgingCsvAsync();
+    Task<StorefrontAnalyticsReportDto> GetStorefrontAnalyticsAsync(DateTimeOffset? startDate = null, DateTimeOffset? endDate = null);
 }

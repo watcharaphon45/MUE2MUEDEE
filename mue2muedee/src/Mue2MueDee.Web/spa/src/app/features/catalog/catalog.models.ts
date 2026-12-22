@@ -53,3 +53,12 @@ export interface PublicCatalogResponse {
   currentPage: number;
   totalPages: number;
 }
+
+export type StorefrontEventType = 'StoreView' | 'ItemView' | 'ContactClick';
+
+export interface TrackStorefrontVisitPayload {
+  eventType: StorefrontEventType;
+  inventoryItemId?: string;
+  referrer?: string;
+  contactChannel?: string;
+}

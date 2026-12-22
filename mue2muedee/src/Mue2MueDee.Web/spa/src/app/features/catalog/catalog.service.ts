@@ -1,7 +1,14 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, tap, map } from 'rxjs';
-import { PublicCatalogItem, PublicCatalogResponse, PublicStoreInfo, PublicCatalogFilterMeta } from './catalog.models';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { Observable, tap, map, catchError, of } from 'rxjs';
+import { SILENT_HTTP_REQUEST } from '../../core/http/http-context';
+import {
+  PublicCatalogItem,
+  PublicCatalogResponse,
+  PublicStoreInfo,
+  PublicCatalogFilterMeta,
+  TrackStorefrontVisitPayload
+} from './catalog.models';
 
 @Injectable({
   providedIn: 'root'
@@ -65,5 +72,15 @@ export class CatalogService {
     return this.http.get<any>(`${this.apiUrl}/${storeCode}/items/${itemId}`).pipe(
       map(res => res.data as PublicCatalogItem)
     );
+  }
+
+  trackVisit(storeCode: string, payload: TrackStorefrontVisitPayload): void {
+    const code = storeCode.trim();
+    if (!code) return;
+    this.http.post(`${this.apiUrl}/${encodeURIComponent(code)}/track`, payload, {
+      context: new HttpContext().set(SILENT_HTTP_REQUEST, true)
+    }).pipe(
+      catchError(() => of(null))
+    ).subscribe();
   }
 }

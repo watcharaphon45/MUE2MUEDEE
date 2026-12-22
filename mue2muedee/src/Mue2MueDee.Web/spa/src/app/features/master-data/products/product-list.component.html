@@ -100,7 +100,7 @@
       <form [formGroup]="form" (ngSubmit)="onSubmit()" class="modal-body">
         <div class="modal-grid">
           <app-select
-            label="แบรนด์สินค้า *"
+            label="แบรนด์สินค้า"
             placeholder="เลือกแบรนด์"
             [options]="brandOptions()"
             formControlName="brandId"
@@ -108,7 +108,7 @@
           ></app-select>
 
           <app-select
-            label="หมวดหมู่ *"
+            label="หมวดหมู่"
             placeholder="เลือกหมวดหมู่"
             [options]="categoryOptions()"
             formControlName="categoryId"
@@ -117,7 +117,7 @@
 
           <div class="col-span-2">
             <app-textbox
-              label="ชื่อรุ่นสินค้า (Model Name) *"
+              label="ชื่อรุ่นสินค้า (Model Name)"
               placeholder="เช่น Alpha 7 IV (ILCE-7M4) หรือ FE 24-70mm F2.8 GM II"
               formControlName="modelName"
               [errorMessage]="form.controls.modelName.touched && form.controls.modelName.errors?.['required'] ? 'กรุณาระบุชื่อรุ่น' : ''"
@@ -125,7 +125,7 @@
           </div>
 
           <app-textbox
-            label="รหัสสินค้า (Product Code) *"
+            label="รหัสสินค้า (Product Code)"
             placeholder="เช่น SONY-A7M4 หรือ CANON-R6M2"
             formControlName="productCode"
             [errorMessage]="form.controls.productCode.touched && form.controls.productCode.errors?.['required'] ? 'กรุณาระบุรหัสสินค้า' : ''"

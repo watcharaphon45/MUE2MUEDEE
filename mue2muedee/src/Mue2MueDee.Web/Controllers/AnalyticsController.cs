@@ -53,4 +53,13 @@ public class AnalyticsController : ApiControllerBase
         var filename = $"stock_aging_report_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv";
         return File(bytes, "text/csv; charset=utf-8", filename);
     }
+
+    [HttpGet("storefront")]
+    public async Task<IActionResult> GetStorefrontAnalytics(
+        [FromQuery] DateTimeOffset? startDate = null,
+        [FromQuery] DateTimeOffset? endDate = null)
+    {
+        var result = await _analyticsService.GetStorefrontAnalyticsAsync(startDate, endDate);
+        return Success(result, "ดึงข้อมูลสถิติผู้เข้าชมหน้าร้านสำเร็จ");
+    }
 }

@@ -43,7 +43,7 @@
   </div>
 
   <!-- Stat Summary Cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
       <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
         <span class="material-icons-outlined text-2xl">storefront</span>
@@ -81,6 +81,17 @@
       <div>
         <div class="text-xs text-slate-500 font-medium">ผู้ใช้งานทั้งหมดในระบบ</div>
         <div class="text-2xl font-bold text-slate-800">{{ adminService.stats()?.totalUsers ?? 0 }}</div>
+      </div>
+    </div>
+
+    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+      <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+        <span class="material-icons-outlined text-2xl">visibility</span>
+      </div>
+      <div>
+        <div class="text-xs text-slate-500 font-medium">เข้าชมหน้าร้าน (30 วัน)</div>
+        <div class="text-2xl font-bold text-indigo-700">{{ (adminService.stats()?.totalStorefrontViewsLast30Days ?? 0) | number }}</div>
+        <div class="text-[11px] text-slate-400">รวมทั้งหมด {{ (adminService.stats()?.totalStorefrontViews ?? 0) | number }} ครั้ง</div>
       </div>
     </div>
   </div>
@@ -143,6 +154,7 @@
               <th class="table-text owner-column py-3 px-4">เจ้าของร้าน (Owner)</th>
               <th class="table-text contact-column py-3 px-4">ข้อมูลติดต่อร้าน</th>
               <th class="table-number py-3 px-4 text-center">ผู้ใช้ในร้าน</th>
+              <th class="table-number py-3 px-4 text-center">เข้าชมหน้าร้าน (30 วัน)</th>
               <th class="table-date py-3 px-4">วันที่สร้าง</th>
               <th class="table-compact py-3 px-4 text-center">สถานะ</th>
               <th class="table-actions py-3 px-4 text-center">การจัดการ</th>
@@ -208,7 +220,7 @@
                       </div>
                     }
                     @if (store.address) {
-                      <div class="text-[10px] text-slate-400 truncate max-w-xs" [title]="store.address">
+                      <div class="text-[10px] text-slate-400" [title]="store.address">
                         {{ store.address }}
                       </div>
                     }
@@ -224,6 +236,14 @@
                     <span class="material-icons-outlined text-xs">group</span>
                     <span>{{ store.totalUsersCount }}</span>
                   </span>
+                </td>
+
+                <!-- Storefront Views -->
+                <td class="table-number py-3 px-4 text-center">
+                  <div class="font-bold text-indigo-700 font-mono">{{ (store.storefrontViewsLast30Days ?? 0) | number }}</div>
+                  <div class="text-[10px] text-slate-500 font-mono">
+                    ไม่ซ้ำ {{ (store.storefrontUniqueVisitorsLast30Days ?? 0) | number }} • รวม {{ (store.storefrontTotalViews ?? 0) | number }}
+                  </div>
                 </td>
 
                 <!-- Created Date -->
@@ -304,7 +324,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div class="sm:col-span-2">
                 <app-textbox
-                  label="ชื่อร้านค้า *"
+                  label="ชื่อร้านค้า"
                   placeholder="เช่น ABC Camera สาขา 2, เลนส์โปร สยาม"
                   icon="storefront"
                   formControlName="storeName"
@@ -369,7 +389,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div class="sm:col-span-2">
                 <app-textbox
-                  label="ชื่อ-นามสกุล เจ้าของร้าน *"
+                  label="ชื่อ-นามสกุล เจ้าของร้าน"
                   placeholder="เช่น คุณสมชาย กล้องสวย"
                   icon="badge"
                   formControlName="ownerFullName"
@@ -378,7 +398,7 @@
 
               <div>
                 <app-textbox
-                  label="ชื่อผู้ใช้สำหรับเข้าระบบ (Username) *"
+                  label="ชื่อผู้ใช้สำหรับเข้าระบบ (Username)"
                   placeholder="เช่น somchai_owner"
                   icon="account_circle"
                   formControlName="ownerUsername"
@@ -387,7 +407,7 @@
 
               <div>
                 <app-textbox
-                  label="อีเมลสำหรับเข้าระบบ *"
+                  label="อีเมลสำหรับเข้าระบบ"
                   placeholder="owner@store.com"
                   type="email"
                   icon="alternate_email"
@@ -397,7 +417,7 @@
 
               <div>
                 <app-textbox
-                  label="รหัสผ่านเริ่มต้น *"
+                  label="รหัสผ่านเริ่มต้น"
                   type="password"
                   placeholder="ความยาวอย่างน้อย 6 ตัวอักษร"
                   icon="lock"
