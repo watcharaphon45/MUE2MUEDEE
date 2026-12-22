@@ -37,14 +37,6 @@ export class LoginComponent {
     return null;
   }
 
-  fillDemo(u: string, p: string): void {
-    this.loginForm.patchValue({
-      usernameOrEmail: u,
-      password: p
-    });
-    this.errorMessage.set(null);
-  }
-
   onSubmit(): void {
     if (this.loginForm.invalid) {
       this.notifications.validation();
