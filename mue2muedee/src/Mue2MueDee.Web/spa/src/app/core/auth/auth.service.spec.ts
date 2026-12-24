@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from './auth.service';
+import { SessionTimeoutService } from './session-timeout.service';
+import { NotificationService } from '../notifications/notification.service';
 
 describe('AuthService store context', () => {
   afterEach(() => localStorage.clear());
@@ -42,5 +44,40 @@ describe('AuthService store context', () => {
     expect(service.accessToken()).toBe('shop-token');
     expect(service.isOwner()).toBe(true);
     http.verify();
+  });
+
+  it('marks session expired when expiresAt is in the past and clears session on expireSession', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'login', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(AuthService);
+    const notifications = TestBed.inject(NotificationService);
+
+    service.accessToken.set('token-1');
+    service.currentUser.set({ id: 'u1', username: 'u1', email: 'u1@test.local', fullName: 'User 1' });
+    service.expiresAt.set(new Date(Date.now() - 10_000).toISOString());
+
+    expect(service.isSessionExpired()).toBe(true);
+    expect(service.isAuthenticated()).toBe(false);
+
+    service.expireSession('idle');
+    expect(service.accessToken()).toBeNull();
+    expect(service.currentUser()).toBeNull();
+    expect(localStorage.getItem('mue2_access_token')).toBeNull();
+    expect(notifications.items().some(item => item.kind === 'warning')).toBe(true);
+  });
+
+  it('auto-logs out when idle timeout elapses', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'login', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
+    const auth = TestBed.inject(AuthService);
+    const timeout = TestBed.inject(SessionTimeoutService);
+    timeout.idleTimeoutMs = 30;
+
+    auth.accessToken.set('token-idle');
+    auth.currentUser.set({ id: 'u2', username: 'u2', email: 'u2@test.local', fullName: 'User 2' });
+    auth.expiresAt.set(new Date(Date.now() + 60_000).toISOString());
+    TestBed.flushEffects();
+
+    await new Promise(resolve => setTimeout(resolve, 75));
+    expect(auth.accessToken()).toBeNull();
+    expect(auth.currentUser()).toBeNull();
   });
 });

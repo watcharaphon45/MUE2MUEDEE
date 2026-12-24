@@ -426,8 +426,16 @@ public class InventoryService : IInventoryService
         if (!exists)
             throw AppException.NotFound($"ไม่พบรายการสินค้าในคลังรหัส {inventoryItemId}");
 
-        var movements = await _context.StockMovements
-            .Where(sm => sm.StoreId == storeId && sm.InventoryItemId == inventoryItemId)
+        var showFinancials = IsFinancialAuthorized();
+        var movementsQuery = _context.StockMovements
+            .Where(sm => sm.StoreId == storeId && sm.InventoryItemId == inventoryItemId);
+
+        if (!showFinancials)
+        {
+            movementsQuery = movementsQuery.Where(sm => sm.MovementType != StockMovementType.CostAdjustment);
+        }
+
+        var movements = await movementsQuery
             .OrderByDescending(sm => sm.CreatedAt)
             .Select(sm => new StockMovementDto(
                 sm.Id,
@@ -436,7 +444,9 @@ public class InventoryService : IInventoryService
                 FormatMovementType(sm.MovementType),
                 sm.Quantity,
                 sm.ReferenceNumber,
-                sm.Notes,
+                !showFinancials && sm.MovementType == StockMovementType.Receive
+                    ? (string.IsNullOrWhiteSpace(sm.ReferenceNumber) ? "รับสินค้าเข้าคลัง" : $"รับสินค้าเข้าคลัง ({sm.ReferenceNumber})")
+                    : sm.Notes,
                 sm.CreatedAt,
                 sm.CreatedBy
             ))
@@ -469,8 +479,12 @@ public class InventoryService : IInventoryService
     // Mapping & Helpers
     // ==========================================
 
-    private static InventoryItemDto MapToDto(InventoryItem i)
+    private bool IsFinancialAuthorized() =>
+        _currentStore.Role == StoreRole.Owner || _currentStore.Role == StoreRole.Admin;
+
+    private InventoryItemDto MapToDto(InventoryItem i)
     {
+        var showFinancials = IsFinancialAuthorized();
         var profit = i.SellingPrice - i.ActualCost;
         var margin = i.SellingPrice > 0
             ? Math.Round((profit / i.SellingPrice) * 100, 2)
@@ -499,11 +513,11 @@ public class InventoryService : IInventoryService
             i.ConditionGrade?.GradeName ?? "",
             i.Status,
             FormatStatus(i.Status),
-            i.PurchaseCost,
-            i.ActualCost,
+            showFinancials ? i.PurchaseCost : 0m,
+            showFinancials ? i.ActualCost : 0m,
             i.SellingPrice,
-            profit,
-            margin,
+            showFinancials ? profit : 0m,
+            showFinancials ? margin : 0m,
             i.ShutterCount,
             i.Accessories,
             i.Defects,

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Mue2MueDee.Application.Common.Exceptions;
 using Mue2MueDee.Application.Common.Interfaces;
@@ -108,11 +110,17 @@ public class AuthService : IAuthService
 
     public async Task<LoginResponse> RefreshTokenAsync(RefreshTokenRequest request, string? ipAddress = null, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            throw new UnauthorizedAccessException("Refresh token ไม่ถูกต้องหรือหมดอายุแล้ว");
+        }
+
+        var tokenHash = HashRefreshToken(request.RefreshToken);
         var token = await _context.RefreshTokens
             .Include(r => r.User)
                 .ThenInclude(u => u.UserStores)
                     .ThenInclude(us => us.Store)
-            .FirstOrDefaultAsync(r => r.TokenHash == request.RefreshToken, ct);
+            .FirstOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
 
         if (token == null || !token.IsActive)
         {
@@ -143,7 +151,10 @@ public class AuthService : IAuthService
 
     public async Task RevokeTokenAsync(string token, string? ipAddress = null, CancellationToken ct = default)
     {
-        var existingToken = await _context.RefreshTokens.FirstOrDefaultAsync(r => r.TokenHash == token, ct);
+        if (string.IsNullOrWhiteSpace(token)) return;
+
+        var tokenHash = HashRefreshToken(token);
+        var existingToken = await _context.RefreshTokens.FirstOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
         if (existingToken != null && existingToken.IsActive)
         {
             existingToken.RevokedAt = DateTimeOffset.UtcNow;
@@ -254,8 +265,8 @@ public class AuthService : IAuthService
         var refreshTokenEntity = new RefreshToken
         {
             UserId = user.Id,
-            TokenHash = refreshTokenString,
-            ExpiresAt = DateTimeOffset.UtcNow.AddDays(7),
+            TokenHash = HashRefreshToken(refreshTokenString),
+            ExpiresAt = DateTimeOffset.UtcNow.Add(_jwtTokenService.RefreshTokenLifetime),
             CreatedByIp = ipAddress
         };
 
@@ -274,4 +285,7 @@ public class AuthService : IAuthService
             activeUserStores
         );
     }
+
+    public static string HashRefreshToken(string rawToken) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
 }

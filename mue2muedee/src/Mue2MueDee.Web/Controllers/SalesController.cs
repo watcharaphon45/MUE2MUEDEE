@@ -42,6 +42,7 @@ public class SalesController : ApiControllerBase
         return CreatedSuccess(result, $"บันทึกการขายสำเร็จ เลขที่ {result.SaleNumber}");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> CancelSale(Guid id, [FromBody] CancelSaleRequest request)
     {

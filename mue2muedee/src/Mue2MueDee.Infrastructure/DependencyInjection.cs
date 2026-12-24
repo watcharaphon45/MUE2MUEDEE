@@ -14,8 +14,12 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection") 
-            ?? "Host=localhost;Port=5432;Database=mue2muedee;Username=postgres;Password=postgres";
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "ไม่ได้ตั้งค่า ConnectionStrings:DefaultConnection กรุณาตั้งค่าผ่าน Environment Variable 'ConnectionStrings__DefaultConnection'");
+        }
 
         services.AddDbContext<ApplicationDbContext>(options =>
         {

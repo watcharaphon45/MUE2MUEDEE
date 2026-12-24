@@ -1,11 +1,14 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Mue2MueDee.Application;
 using Mue2MueDee.Application.Common.Interfaces;
 using Mue2MueDee.Infrastructure;
 using Mue2MueDee.Infrastructure.Persistence;
+using Mue2MueDee.Infrastructure.Security;
+using Mue2MueDee.Web.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,7 +53,9 @@ builder.Services.AddCors(options =>
 });
 
 // JWT Authentication
-var jwtSecret = builder.Configuration["Jwt:SecretKey"] ?? "Mue2MueDeeSuperSecretSecurityKey2026!@#$%^&*()_+DefaultKeyForDevOnly";
+var jwtSecret = JwtSecretValidator.Validate(
+    builder.Configuration["Jwt:SecretKey"],
+    isProduction: !builder.Environment.IsDevelopment());
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "Mue2MueDee";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "Mue2MueDeeApp";
 
@@ -77,6 +82,15 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+builder.Services.AddAppRateLimiting(builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddHealthChecks();
 
@@ -88,10 +102,18 @@ using (var scope = app.Services.CreateScope())
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-    await DbInitializer.SeedAsync(context, passwordHasher, logger);
+    await DbInitializer.SeedAsync(
+        context,
+        passwordHasher,
+        logger,
+        app.Environment.IsDevelopment(),
+        app.Configuration);
 }
 
 // HTTP request pipeline
+app.UseForwardedHeaders();
+app.UseMiddleware<Mue2MueDee.Web.Middleware.SecurityHeadersMiddleware>();
+
 // Global Exception Handling Middleware
 app.UseMiddleware<Mue2MueDee.Web.Middleware.ExceptionHandlingMiddleware>();
 
@@ -99,9 +121,14 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+else
+{
+    app.UseHsts();
+}
 
 app.UseHttpsRedirection();
 app.UseCors("AllowFrontend");
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

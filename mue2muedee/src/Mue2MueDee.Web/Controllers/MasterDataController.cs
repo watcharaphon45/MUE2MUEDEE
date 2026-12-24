@@ -50,6 +50,7 @@ public class MasterDataController : ApiControllerBase
         return Success(brand, $"แก้ไขข้อมูลแบรนด์ '{brand.Name}' สำเร็จ");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpDelete("brands/{id:guid}")]
     public async Task<IActionResult> DeleteBrand(Guid id)
     {
@@ -89,6 +90,7 @@ public class MasterDataController : ApiControllerBase
         return Success(category, $"แก้ไขหมวดหมู่ '{category.Name}' สำเร็จ");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpDelete("categories/{id:guid}")]
     public async Task<IActionResult> DeleteCategory(Guid id)
     {
@@ -128,6 +130,7 @@ public class MasterDataController : ApiControllerBase
         return Success(grade, $"แก้ไขเกรดสภาพ '{grade.GradeCode}' สำเร็จ");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpDelete("condition-grades/{id:guid}")]
     public async Task<IActionResult> DeleteConditionGrade(Guid id)
     {
@@ -170,6 +173,7 @@ public class MasterDataController : ApiControllerBase
         return Success(product, $"แก้ไขรุ่นสินค้า '{product.ModelName}' สำเร็จ");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpDelete("products/{id:guid}")]
     public async Task<IActionResult> DeleteProduct(Guid id)
     {

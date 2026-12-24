@@ -113,6 +113,7 @@ public class PurchasesController : ApiControllerBase
         return Success(po, $"นำสินค้าจากใบรับซื้อ {po.PoNumber} เข้าสู่คลังสินค้าเรียบร้อยแล้ว");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id)
     {

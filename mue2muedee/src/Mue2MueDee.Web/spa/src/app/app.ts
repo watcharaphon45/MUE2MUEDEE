@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { SessionTimeoutService } from './core/auth/session-timeout.service';
 import { LoadingService } from './core/loading/loading.service';
 import { GlobalLoadingComponent } from './shared/components/global-loading/global-loading.component';
 import { NotificationToastComponent } from './shared/components/notification-toast/notification-toast.component';
@@ -13,4 +14,5 @@ import { NotificationToastComponent } from './shared/components/notification-toa
 })
 export class App {
   protected readonly loading = inject(LoadingService);
+  protected readonly sessionTimeout = inject(SessionTimeoutService);
 }

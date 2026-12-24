@@ -1,8 +1,9 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap, catchError, throwError, map } from 'rxjs';
+import { Observable, tap, map } from 'rxjs';
 import { AuthUser, LoginResponse, StoreRole, UserStoreInfo } from './auth.models';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable({
   providedIn: 'root'
@@ -10,6 +11,7 @@ import { AuthUser, LoginResponse, StoreRole, UserStoreInfo } from './auth.models
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationService);
   private readonly apiUrl = '/api/auth';
 
   // Signals
@@ -18,9 +20,12 @@ export class AuthService {
   readonly availableStores = signal<UserStoreInfo[]>(this.getStoredAvailableStores());
   readonly accessToken = signal<string | null>(localStorage.getItem('mue2_access_token'));
   readonly refreshToken = signal<string | null>(localStorage.getItem('mue2_refresh_token'));
+  readonly expiresAt = signal<string | null>(localStorage.getItem('mue2_expires_at'));
 
   // Computed
-  readonly isAuthenticated = computed(() => !!this.accessToken() && !!this.currentUser());
+  readonly isAuthenticated = computed(() =>
+    !!this.accessToken() && !!this.currentUser() && !this.isSessionExpired()
+  );
   readonly currentRole = computed<StoreRole | null>(() => {
     const raw: any = this.currentStore()?.role;
     if (raw === 1 || raw === '1' || raw === 'Owner' || raw === 'OWNER') return 'Owner';
@@ -47,16 +52,48 @@ export class AuthService {
     );
   }
 
+  isSessionExpired(): boolean {
+    const raw = this.expiresAt();
+    if (!raw) return false;
+    const timestamp = Date.parse(raw);
+    if (Number.isNaN(timestamp)) return false;
+    return Date.now() >= timestamp;
+  }
+
   logout(): void {
+    this.revokeRefreshTokenIfPresent();
+    this.clearSessionState();
+    this.router.navigate(['/login']);
+  }
+
+  expireSession(reason: 'expired' | 'idle'): void {
+    if (!this.accessToken() && !this.currentUser()) return;
+
+    this.revokeRefreshTokenIfPresent();
+    this.clearSessionState();
+
+    const message = reason === 'idle'
+      ? 'ไม่มีการใช้งานเกิน 30 นาที ระบบออกจากระบบอัตโนมัติเพื่อความปลอดภัย'
+      : 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่';
+    this.notifications.warning(message);
+
+    this.router.navigate(['/login'], { queryParams: { reason } });
+  }
+
+  private revokeRefreshTokenIfPresent(): void {
     const rt = this.refreshToken();
     if (rt) {
       this.http.post(`${this.apiUrl}/logout`, { refreshToken: rt }).subscribe({
         error: () => {}
       });
     }
+  }
 
+  private clearSessionState(): void {
     localStorage.removeItem('mue2_access_token');
     localStorage.removeItem('mue2_refresh_token');
+    localStorage.removeItem('mue2_expires_at');
+    localStorage.removeItem('mue2_last_activity');
     localStorage.removeItem('mue2_user');
     localStorage.removeItem('mue2_current_store');
     localStorage.removeItem('mue2_stores');
@@ -66,8 +103,7 @@ export class AuthService {
     this.availableStores.set([]);
     this.accessToken.set(null);
     this.refreshToken.set(null);
-
-    this.router.navigate(['/login']);
+    this.expiresAt.set(null);
   }
 
   private handleAuthSuccess(res: LoginResponse): void {
@@ -75,6 +111,15 @@ export class AuthService {
     localStorage.setItem('mue2_refresh_token', res.refreshToken);
     localStorage.setItem('mue2_user', JSON.stringify(res.user));
     localStorage.setItem('mue2_stores', JSON.stringify(res.availableStores));
+    localStorage.setItem('mue2_last_activity', Date.now().toString());
+
+    if (res.expiresAt) {
+      localStorage.setItem('mue2_expires_at', res.expiresAt);
+      this.expiresAt.set(res.expiresAt);
+    } else {
+      localStorage.removeItem('mue2_expires_at');
+      this.expiresAt.set(null);
+    }
 
     this.accessToken.set(res.accessToken);
     this.refreshToken.set(res.refreshToken);

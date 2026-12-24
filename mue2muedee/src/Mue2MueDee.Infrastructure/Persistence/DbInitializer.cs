@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Mue2MueDee.Application.Common.Interfaces;
 using Mue2MueDee.Application.Services;
@@ -9,7 +10,12 @@ namespace Mue2MueDee.Infrastructure.Persistence;
 
 public class DbInitializer
 {
-    public static async Task SeedAsync(ApplicationDbContext context, IPasswordHasher passwordHasher, ILogger logger)
+    public static async Task SeedAsync(
+        ApplicationDbContext context,
+        IPasswordHasher passwordHasher,
+        ILogger logger,
+        bool isDevelopment = false,
+        IConfiguration? configuration = null)
     {
         try
         {
@@ -18,9 +24,12 @@ public class DbInitializer
                 await context.Database.MigrateAsync();
             }
 
-            if (!await context.Stores.AnyAsync())
+            var enableDemoSeed = isDevelopment &&
+                (configuration == null || !string.Equals(configuration["SeedDemoData"], "false", StringComparison.OrdinalIgnoreCase));
+
+            if (enableDemoSeed && !await context.Stores.AnyAsync())
             {
-                logger.LogInformation("Seeding initial store and owner user...");
+                logger.LogInformation("Seeding initial development store and demo users...");
 
                 var defaultStore = new Store
                 {
@@ -99,46 +108,10 @@ public class DbInitializer
                 context.UserStores.AddRange(ownerUserStore, staffUserStore, superAdminUserStore);
 
                 await context.SaveChangesAsync();
-                logger.LogInformation("Default store and users seeded successfully.");
+                logger.LogInformation("Development demo store and users seeded successfully.");
             }
-            else
-            {
-                // Ensure existing owner or superadmin is marked as SuperAdmin
-                var ownerUser = await context.Users.FirstOrDefaultAsync(u => u.Username == "owner");
-                if (ownerUser != null && !ownerUser.IsSuperAdmin)
-                {
-                    ownerUser.IsSuperAdmin = true;
-                }
 
-                if (!await context.Users.AnyAsync(u => u.Username == "superadmin"))
-                {
-                    var firstStore = await context.Stores.FirstOrDefaultAsync();
-                    var superAdminUser = new User
-                    {
-                        Email = "superadmin@mue2muedee.com",
-                        Username = "superadmin",
-                        FullName = "ผู้ดูแลระบบสูงสุด (Super Admin)",
-                        PhoneNumber = "080-000-0000",
-                        PasswordHash = passwordHasher.HashPassword("Admin1234!"),
-                        IsActive = true,
-                        IsSuperAdmin = true
-                    };
-                    context.Users.Add(superAdminUser);
-
-                    if (firstStore != null)
-                    {
-                        context.UserStores.Add(new UserStore
-                        {
-                            User = superAdminUser,
-                            Store = firstStore,
-                            Role = StoreRole.Owner,
-                            IsActive = true
-                        });
-                    }
-                }
-
-                await context.SaveChangesAsync();
-            }
+            await BootstrapSuperAdminAsync(context, passwordHasher, logger, configuration);
 
             // Seed default sticker templates for stores that do not have any yet
             var stores = await context.Stores.ToListAsync();
@@ -153,9 +126,85 @@ public class DbInitializer
             }
             await context.SaveChangesAsync();
         }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "An error occurred while migrating or seeding the database.");
         }
+    }
+
+    private static async Task BootstrapSuperAdminAsync(
+        ApplicationDbContext context,
+        IPasswordHasher passwordHasher,
+        ILogger logger,
+        IConfiguration? configuration)
+    {
+        var bootstrapEmail = configuration?["BootstrapSuperAdmin:Email"]?.Trim();
+        var bootstrapPassword = configuration?["BootstrapSuperAdmin:Password"];
+
+        if (string.IsNullOrWhiteSpace(bootstrapEmail) && string.IsNullOrWhiteSpace(bootstrapPassword))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(bootstrapEmail) ||
+            string.IsNullOrWhiteSpace(bootstrapPassword) ||
+            bootstrapPassword.Length < 12 ||
+            bootstrapPassword is "Admin1234!" or "Staff1234!")
+        {
+            throw new InvalidOperationException(
+                "BootstrapSuperAdmin ต้องระบุทั้ง Email และ Password ที่คาดเดายากความยาวอย่างน้อย 12 ตัวอักษร");
+        }
+
+        if (await context.Users.AnyAsync(u => u.IsSuperAdmin && u.IsActive))
+        {
+            return;
+        }
+
+        var normalizedEmail = bootstrapEmail.ToLowerInvariant();
+        var existingUser = await context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
+
+        if (existingUser != null)
+        {
+            existingUser.IsSuperAdmin = true;
+            existingUser.IsActive = true;
+            existingUser.PasswordHash = passwordHasher.HashPassword(bootstrapPassword);
+            logger.LogInformation("Bootstrapped existing user {Email} as SuperAdmin.", normalizedEmail);
+        }
+        else
+        {
+            var requestedUsername = configuration?["BootstrapSuperAdmin:Username"]?.Trim();
+            var baseUsername = string.IsNullOrWhiteSpace(requestedUsername)
+                ? normalizedEmail.Split('@')[0]
+                : requestedUsername.ToLowerInvariant();
+            var username = baseUsername;
+            var suffix = 1;
+            while (await context.Users.AnyAsync(u => u.Username.ToLower() == username.ToLower()))
+            {
+                username = $"{baseUsername}{suffix++}";
+            }
+
+            var fullName = configuration?["BootstrapSuperAdmin:FullName"]?.Trim();
+            if (string.IsNullOrWhiteSpace(fullName))
+            {
+                fullName = "Platform Administrator";
+            }
+
+            context.Users.Add(new User
+            {
+                Email = normalizedEmail,
+                Username = username,
+                FullName = fullName,
+                PasswordHash = passwordHasher.HashPassword(bootstrapPassword),
+                IsActive = true,
+                IsSuperAdmin = true
+            });
+            logger.LogInformation("Created bootstrap SuperAdmin user {Email}.", normalizedEmail);
+        }
+
+        await context.SaveChangesAsync();
     }
 }

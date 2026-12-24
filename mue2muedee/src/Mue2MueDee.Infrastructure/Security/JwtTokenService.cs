@@ -10,6 +10,32 @@ using Mue2MueDee.Domain.Enums;
 
 namespace Mue2MueDee.Infrastructure.Security;
 
+public static class JwtSecretValidator
+{
+    private static readonly HashSet<string> KnownDevSecrets = new(StringComparer.Ordinal)
+    {
+        "Mue2MueDeeSuperSecretSecurityKey2026!@#$%^&*()_+DefaultKeyForDevOnly",
+        "LocalDevelopmentOnlyJwtSigningKey_DoNotUseInProduction_2026!"
+    };
+
+    public static string Validate(string? secretKey, bool isProduction)
+    {
+        if (string.IsNullOrWhiteSpace(secretKey) || Encoding.UTF8.GetByteCount(secretKey) < 32)
+        {
+            throw new InvalidOperationException(
+                "ไม่ได้ตั้งค่า Jwt:SecretKey หรือคีย์สั้นเกินไป (ต้องยาวอย่างน้อย 32 ตัวอักษร) กรุณาตั้งค่าผ่าน Environment Variable 'Jwt__SecretKey'");
+        }
+
+        if (isProduction && KnownDevSecrets.Contains(secretKey.Trim()))
+        {
+            throw new InvalidOperationException(
+                "ห้ามใช้ค่า Jwt:SecretKey สำหรับ Development ในโหมด Production กรุณาตั้งค่าคีย์ลับใหม่ผ่าน Environment Variable 'Jwt__SecretKey'");
+        }
+
+        return secretKey;
+    }
+}
+
 public class JwtTokenService : IJwtTokenService
 {
     private readonly IConfiguration _configuration;
@@ -20,11 +46,14 @@ public class JwtTokenService : IJwtTokenService
     }
 
     public TimeSpan AccessTokenLifetime => TimeSpan.FromMinutes(
-        int.TryParse(_configuration["Jwt:ExpiryMinutes"], out var minutes) && minutes > 0 ? minutes : 120);
+        int.TryParse(_configuration["Jwt:ExpiryMinutes"], out var minutes) && minutes > 0 ? minutes : 60);
+
+    public TimeSpan RefreshTokenLifetime => TimeSpan.FromHours(
+        int.TryParse(_configuration["Jwt:RefreshTokenExpiryHours"], out var hours) && hours > 0 ? hours : 12);
 
     public string GenerateAccessToken(User user, Guid? storeId, StoreRole? role)
     {
-        var secretKey = _configuration["Jwt:SecretKey"] ?? "Mue2MueDeeSuperSecretSecurityKey2026!@#$%^&*()_+DefaultKeyForDevOnly";
+        var secretKey = JwtSecretValidator.Validate(_configuration["Jwt:SecretKey"], isProduction: false);
         var issuer = _configuration["Jwt:Issuer"] ?? "Mue2MueDee";
         var audience = _configuration["Jwt:Audience"] ?? "Mue2MueDeeApp";
 
@@ -82,7 +111,7 @@ public class JwtTokenService : IJwtTokenService
 
     public ClaimsPrincipal? GetPrincipalFromExpiredToken(string token)
     {
-        var secretKey = _configuration["Jwt:SecretKey"] ?? "Mue2MueDeeSuperSecretSecurityKey2026!@#$%^&*()_+DefaultKeyForDevOnly";
+        var secretKey = JwtSecretValidator.Validate(_configuration["Jwt:SecretKey"], isProduction: false);
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
 
         var tokenValidationParameters = new TokenValidationParameters

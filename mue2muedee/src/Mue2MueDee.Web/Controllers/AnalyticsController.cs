@@ -38,6 +38,7 @@ public class AnalyticsController : ApiControllerBase
         return Success(result, "ดึงรายงานยอดขายและผลกำไรสำเร็จ");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpGet("sales-report/export-csv")]
     public async Task<IActionResult> ExportSalesReportCsv([FromQuery] SalesReportQuery query)
     {
@@ -46,6 +47,7 @@ public class AnalyticsController : ApiControllerBase
         return File(bytes, "text/csv; charset=utf-8", filename);
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpGet("stock-aging/export-csv")]
     public async Task<IActionResult> ExportStockAgingCsv()
     {

@@ -239,4 +239,427 @@ public class ApiWorkflowTests
         }
         await app.StopAsync();
     }
+
+    [Fact]
+    public async Task AuthEndpoints_LockPublicRegisterAndEnforceLoginRateLimit()
+    {
+        const string secret = "Mue2MueDeeAuditTestsOnlySigningKey1234567890!";
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Testing",
+            ApplicationName = typeof(AuthController).Assembly.FullName
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = secret,
+            ["Jwt:Issuer"] = "AuditTests",
+            ["Jwt:Audience"] = "AuditTests",
+            ["RateLimiting:AuthLoginPermitLimit"] = "3",
+            ["RateLimiting:AuthLoginWindowSeconds"] = "60"
+        });
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddApplication();
+        var databaseName = Guid.NewGuid().ToString();
+        builder.Services.AddDbContext<ApplicationDbContext>(o => o.UseInMemoryDatabase(databaseName));
+        builder.Services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentStore, CurrentStore>();
+        builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+        builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        builder.Services.AddSingleton<IImageStorage>(new LocalImageStorage(Path.GetTempPath()));
+        builder.Services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly)
+            .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+            .ConfigureApiBehaviorOptions(ApiResponseDefaults.ConfigureModelValidation);
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+        {
+            ApiResponseDefaults.ConfigureAuthenticationResponses(o);
+            o.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
+                ValidateIssuer = true,
+                ValidIssuer = "AuditTests",
+                ValidateAudience = true,
+                ValidAudience = "AuditTests",
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero
+            };
+        });
+        builder.Services.AddAppRateLimiting(builder.Configuration);
+        builder.Services.AddAuthorization();
+
+        await using var app = builder.Build();
+        app.UseMiddleware<ExceptionHandlingMiddleware>();
+        app.UseRateLimiter();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+
+        var store = new Store { Name = "Rate limit shop", Code = "RLIMIT" };
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Stores.Add(store);
+            db.UserStores.Add(new UserStore
+            {
+                Store = store,
+                Role = StoreRole.Owner,
+                User = new User
+                {
+                    Username = "owner_rl",
+                    Email = "owner_rl@example.test",
+                    FullName = "Owner RL",
+                    PasswordHash = new PasswordHasher().HashPassword("test-password")
+                }
+            });
+            db.SaveChanges();
+        }
+
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+
+        var registerPayload = new
+        {
+            email = "outsider@example.test",
+            username = "outsider",
+            password = "StrongPassword123!",
+            fullName = "Outsider",
+            storeName = "Rogue Store",
+            storeCode = "ROGUE"
+        };
+
+        // 1. Anonymous register must be rejected with 401
+        using (var anonRegister = await client.PostAsJsonAsync("/api/auth/register", registerPayload))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, anonRegister.StatusCode);
+            var body = await anonRegister.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(body.GetProperty("success").GetBoolean());
+            Assert.Equal(401, body.GetProperty("statusCode").GetInt32());
+        }
+
+        // 2. Store Owner (non-SuperAdmin) register must be rejected with 403
+        using (var ownerLogin = await client.PostAsJsonAsync("/api/auth/login", new { usernameOrEmail = "owner_rl", password = "test-password" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, ownerLogin.StatusCode);
+            var loginJson = await ownerLogin.Content.ReadFromJsonAsync<JsonElement>();
+            var token = loginJson.GetProperty("data").GetProperty("accessToken").GetString();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        using (var ownerRegister = await client.PostAsJsonAsync("/api/auth/register", registerPayload))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, ownerRegister.StatusCode);
+            var body = await ownerRegister.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(body.GetProperty("success").GetBoolean());
+            Assert.Equal(403, body.GetProperty("statusCode").GetInt32());
+        }
+
+        client.DefaultRequestHeaders.Authorization = null;
+
+        // 3. Login rate limiting: first 2 more attempts (total 3 within window) allowed, 4th returns 429
+        for (var i = 0; i < 2; i++)
+        {
+            using var failedLogin = await client.PostAsJsonAsync("/api/auth/login", new { usernameOrEmail = "owner_rl", password = "wrong-password" });
+            Assert.Equal(HttpStatusCode.Unauthorized, failedLogin.StatusCode);
+        }
+
+        using (var limited = await client.PostAsJsonAsync("/api/auth/login", new { usernameOrEmail = "owner_rl", password = "wrong-password" }))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+            Assert.True(limited.Headers.Contains("Retry-After"));
+            var body = await limited.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(body.GetProperty("success").GetBoolean());
+            Assert.Equal(429, body.GetProperty("statusCode").GetInt32());
+            Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("message").GetString()));
+        }
+
+        await app.StopAsync();
+    }
+
+    [Fact]
+    public async Task StaffRole_IsBlockedFromPrivilegedEndpointsAndFinancialLeaks()
+    {
+        const string secret = "Mue2MueDeeAuditTestsOnlySigningKey1234567890!";
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Testing",
+            ApplicationName = typeof(AuthController).Assembly.FullName
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = secret,
+            ["Jwt:Issuer"] = "AuditTests",
+            ["Jwt:Audience"] = "AuditTests"
+        });
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddApplication();
+        var databaseName = Guid.NewGuid().ToString();
+        builder.Services.AddDbContext<ApplicationDbContext>(o => o.UseInMemoryDatabase(databaseName));
+        builder.Services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentStore, CurrentStore>();
+        builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+        builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        builder.Services.AddSingleton<IImageStorage>(new LocalImageStorage(Path.GetTempPath()));
+        builder.Services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly)
+            .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+            .ConfigureApiBehaviorOptions(ApiResponseDefaults.ConfigureModelValidation);
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+        {
+            ApiResponseDefaults.ConfigureAuthenticationResponses(o);
+            o.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
+                ValidateIssuer = true,
+                ValidIssuer = "AuditTests",
+                ValidateAudience = true,
+                ValidAudience = "AuditTests",
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero
+            };
+        });
+        builder.Services.AddAuthorization();
+
+        await using var app = builder.Build();
+        app.UseMiddleware<ExceptionHandlingMiddleware>();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+
+        var store = new Store { Name = "Staff RBAC shop", Code = "SRBAC" };
+        var brand = new Brand { StoreId = store.Id, Name = "Sony" };
+        var category = new Category { StoreId = store.Id, Name = "Camera", Type = CategoryType.Camera };
+        var grade = new ConditionGrade { StoreId = store.Id, GradeCode = "A", GradeName = "Good" };
+        var product = new Product { StoreId = store.Id, Brand = brand, Category = category, ModelName = "A7", ProductCode = "A7" };
+        var inv = new InventoryItem
+        {
+            StoreId = store.Id,
+            Sku = "CAM-RBAC-1",
+            Product = product,
+            ConditionGrade = grade,
+            SerialNumber = "SN-RBAC-1",
+            Status = InventoryStatus.Available,
+            PurchaseCost = 20000m,
+            ActualCost = 20000m,
+            SellingPrice = 30000m
+        };
+        var sale = new SaleOrder
+        {
+            StoreId = store.Id,
+            SaleNumber = "SO-RBAC-1",
+            Status = SaleStatus.Completed,
+            TotalAmount = 30000m,
+            NetAmount = 30000m,
+            TotalCost = 20000m,
+            TotalGrossProfit = 10000m,
+            TotalMarginPercentage = 33.33m,
+            CreatedBy = "staff_rbac"
+        };
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Stores.Add(store);
+            db.Products.Add(product);
+            db.ConditionGrades.Add(grade);
+            db.InventoryItems.Add(inv);
+            db.SaleOrders.Add(sale);
+            db.UserStores.Add(new UserStore
+            {
+                Store = store,
+                Role = StoreRole.Staff,
+                User = new User
+                {
+                    Username = "staff_rbac",
+                    Email = "staff_rbac@example.test",
+                    FullName = "Staff RBAC",
+                    PasswordHash = new PasswordHasher().HashPassword("test-password")
+                }
+            });
+            db.SaveChanges();
+        }
+
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+
+        using (var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { usernameOrEmail = "staff_rbac", password = "test-password" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+            var loginJson = await loginRes.Content.ReadFromJsonAsync<JsonElement>();
+            var token = loginJson.GetProperty("data").GetProperty("accessToken").GetString();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        // Staff can view inventory & sales, but cost/profit are masked to 0
+        using (var invRes = await client.GetAsync($"/api/inventory/{inv.Id}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, invRes.StatusCode);
+            var data = (await invRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+            Assert.Equal(0m, data.GetProperty("purchaseCost").GetDecimal());
+            Assert.Equal(0m, data.GetProperty("actualCost").GetDecimal());
+            Assert.Equal(0m, data.GetProperty("expectedProfit").GetDecimal());
+            Assert.Equal(30000m, data.GetProperty("sellingPrice").GetDecimal());
+        }
+
+        using (var saleRes = await client.GetAsync($"/api/sales/{sale.Id}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, saleRes.StatusCode);
+            var data = (await saleRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+            Assert.Equal(0m, data.GetProperty("totalCost").GetDecimal());
+            Assert.Equal(0m, data.GetProperty("totalGrossProfit").GetDecimal());
+            Assert.Equal(30000m, data.GetProperty("netAmount").GetDecimal());
+        }
+
+        // Staff is blocked with 403 Forbidden on privileged endpoints
+        var forbiddenRequests = new Func<Task<HttpResponseMessage>>[]
+        {
+            () => client.GetAsync($"/api/inventory/{inv.Id}/costs"),
+            () => client.PutAsJsonAsync($"/api/inventory/{inv.Id}/price", new { newPrice = 25000m, reason = "test" }),
+            () => client.PostAsJsonAsync($"/api/inventory/{inv.Id}/adjust-cost", new { additionalCost = 500m, costTypeReason = "test" }),
+            () => client.DeleteAsync($"/api/inventory/{inv.Id}"),
+            () => client.PostAsJsonAsync($"/api/sales/{sale.Id}/cancel", new { reason = "test" }),
+            () => client.GetAsync("/api/analytics/sales-report/export-csv")
+        };
+
+        foreach (var send in forbiddenRequests)
+        {
+            using var res = await send();
+            Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+            var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(body.GetProperty("success").GetBoolean());
+            Assert.Equal(403, body.GetProperty("statusCode").GetInt32());
+        }
+
+        await app.StopAsync();
+    }
+
+    [Fact]
+    public async Task UploadsAndSecurityHeaders_RejectFakeImageAndReturnSecurityHeaders()
+    {
+        const string secret = "Mue2MueDeeAuditTestsOnlySigningKey1234567890!";
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Testing",
+            ApplicationName = typeof(AuthController).Assembly.FullName
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = secret,
+            ["Jwt:Issuer"] = "AuditTests",
+            ["Jwt:Audience"] = "AuditTests"
+        });
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddApplication();
+        var databaseName = Guid.NewGuid().ToString();
+        builder.Services.AddDbContext<ApplicationDbContext>(o => o.UseInMemoryDatabase(databaseName));
+        builder.Services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentStore, CurrentStore>();
+        builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+        builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        var uploadRoot = Path.Combine(Path.GetTempPath(), "mue2muedee-upload-test-" + Guid.NewGuid().ToString("N"));
+        builder.Services.AddSingleton<IImageStorage>(new LocalImageStorage(uploadRoot));
+        builder.Services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly)
+            .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+            .ConfigureApiBehaviorOptions(ApiResponseDefaults.ConfigureModelValidation);
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+        {
+            ApiResponseDefaults.ConfigureAuthenticationResponses(o);
+            o.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
+                ValidateIssuer = true,
+                ValidIssuer = "AuditTests",
+                ValidateAudience = true,
+                ValidAudience = "AuditTests",
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero
+            };
+        });
+        builder.Services.AddAuthorization();
+
+        await using var app = builder.Build();
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseMiddleware<ExceptionHandlingMiddleware>();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+
+        var store = new Store { Name = "Upload Security Shop", Code = "UPLSEC" };
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Stores.Add(store);
+            db.UserStores.Add(new UserStore
+            {
+                Store = store,
+                Role = StoreRole.Owner,
+                User = new User
+                {
+                    Username = "owner_upl",
+                    Email = "owner_upl@example.test",
+                    FullName = "Owner UPL",
+                    PasswordHash = new PasswordHasher().HashPassword("test-password")
+                }
+            });
+            db.SaveChanges();
+        }
+
+        await app.StartAsync();
+        try
+        {
+            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            using (var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { usernameOrEmail = "owner_upl", password = "test-password" }))
+            {
+                Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+                var loginJson = await loginRes.Content.ReadFromJsonAsync<JsonElement>();
+                var token = loginJson.GetProperty("data").GetProperty("accessToken").GetString();
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            // 1. Fake .jpg containing script text must be rejected with 400
+            using (var fakeForm = new MultipartFormDataContent())
+            {
+                fakeForm.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("<script>alert(1)</script>")), "file", "evil.jpg");
+                using var fakeRes = await client.PostAsync("/api/uploads/image", fakeForm);
+                Assert.Equal(HttpStatusCode.BadRequest, fakeRes.StatusCode);
+                var body = await fakeRes.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.False(body.GetProperty("success").GetBoolean());
+                Assert.Equal("nosniff", fakeRes.Headers.GetValues("X-Content-Type-Options").Single());
+                Assert.Equal("DENY", fakeRes.Headers.GetValues("X-Frame-Options").Single());
+                Assert.True(fakeRes.Headers.Contains("Referrer-Policy"));
+                Assert.True(fakeRes.Headers.Contains("Content-Security-Policy"));
+            }
+
+            // 2. Valid PNG signature must be accepted with 200
+            using (var validForm = new MultipartFormDataContent())
+            {
+                var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
+                validForm.Add(new ByteArrayContent(pngBytes), "file", "valid.png");
+                using var okRes = await client.PostAsync("/api/uploads/image", validForm);
+                Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+                var body = await okRes.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.True(body.GetProperty("success").GetBoolean());
+            }
+        }
+        finally
+        {
+            await app.StopAsync();
+            if (Directory.Exists(uploadRoot))
+            {
+                Directory.Delete(uploadRoot, recursive: true);
+            }
+        }
+    }
 }

@@ -20,6 +20,8 @@ RUN dotnet publish -c Release -o /out
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /out .
+RUN mkdir -p /app/App_Data/uploads && chown -R $APP_UID:$APP_UID /app/App_Data
+USER $APP_UID
 
 # Expose port (.NET 8/10 uses 8080 by default in containers)
 EXPOSE 8080

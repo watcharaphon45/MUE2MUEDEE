@@ -28,7 +28,13 @@ public class SuperAdminAccessTests
         db.Stores.AddRange(first, second, disabled);
         db.SaveChanges();
         currentUser.UserId = admin.Id;
-        var auth = new AuthService(db, hasher, new JwtTokenService(new ConfigurationBuilder().Build()), currentUser, currentStore);
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:SecretKey"] = "UnitTestingOnlyJwtSigningSecretKey_32BytesMin!"
+            })
+            .Build();
+        var auth = new AuthService(db, hasher, new JwtTokenService(config), currentUser, currentStore);
         return (db, auth, currentStore, admin, first, second, disabled);
     }
 

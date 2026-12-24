@@ -46,6 +46,7 @@ public class InventoryController : ApiControllerBase
         return CreatedSuccess(item, $"รับสินค้า {item.ProductModelName} (SN: {item.SerialNumber}) เข้าคลังสำเร็จ (SKU: {item.Sku})");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateInventoryItem(Guid id, [FromBody] UpdateInventoryItemRequest request)
     {
@@ -60,6 +61,7 @@ public class InventoryController : ApiControllerBase
         return Success(item, $"บันทึกรูปภาพสินค้า {item.Sku} สำเร็จ ({item.ImageUrls.Count} รูป)");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpPost("{id:guid}/adjust-cost")]
     public async Task<IActionResult> AdjustCost(Guid id, [FromBody] AdjustInventoryCostRequest request)
     {
@@ -81,6 +83,7 @@ public class InventoryController : ApiControllerBase
         return Success(movements, "ดึงประวัติการเคลื่อนไหวสต็อกสำเร็จ");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteInventoryItem(Guid id)
     {

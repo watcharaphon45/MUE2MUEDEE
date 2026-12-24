@@ -6,7 +6,7 @@ using Mue2MueDee.Web.Controllers.Common;
 
 namespace Mue2MueDee.Web.Controllers;
 
-[Authorize]
+[Authorize(Roles = "OWNER,ADMIN")]
 [ApiController]
 [Route("api")]
 public class PricingController : ApiControllerBase

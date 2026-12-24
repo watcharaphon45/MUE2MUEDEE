@@ -389,9 +389,18 @@ public class SaleService : ISaleService
             .OrderByDescending(si => si.SaleOrder.SaleDate)
             .FirstOrDefaultAsync();
 
+        var showFinancials = IsFinancialAuthorized();
+
         // Get movements
-        var movements = await _context.StockMovements
-            .Where(sm => sm.StoreId == storeId && sm.InventoryItemId == item.Id)
+        var movementsQuery = _context.StockMovements
+            .Where(sm => sm.StoreId == storeId && sm.InventoryItemId == item.Id);
+
+        if (!showFinancials)
+        {
+            movementsQuery = movementsQuery.Where(sm => sm.MovementType != StockMovementType.CostAdjustment);
+        }
+
+        var movements = await movementsQuery
             .OrderByDescending(sm => sm.CreatedAt)
             .Select(sm => new StockMovementDto(
                 sm.Id,
@@ -400,7 +409,9 @@ public class SaleService : ISaleService
                 FormatMovementType(sm.MovementType),
                 sm.Quantity,
                 sm.ReferenceNumber,
-                sm.Notes,
+                !showFinancials && sm.MovementType == StockMovementType.Receive
+                    ? (string.IsNullOrWhiteSpace(sm.ReferenceNumber) ? "รับสินค้าเข้าคลัง" : $"รับสินค้าเข้าคลัง ({sm.ReferenceNumber})")
+                    : sm.Notes,
                 sm.CreatedAt,
                 sm.CreatedBy
             ))
@@ -419,15 +430,15 @@ public class SaleService : ISaleService
             item.Customer?.Name ?? purchaseItem?.PurchaseOrder?.Customer?.Name ?? "รับซื้อหน้าร้าน",
             purchaseItem?.PurchaseOrder?.PoNumber,
             item.ReceivedAt,
-            item.PurchaseCost,
-            item.ActualCost,
+            showFinancials ? item.PurchaseCost : 0m,
+            showFinancials ? item.ActualCost : 0m,
             item.SellingPrice,
             saleItem?.SaleOrder?.CustomerName,
             saleItem?.SaleOrder?.SaleNumber,
             item.SoldAt,
             saleItem?.SubTotal,
-            saleItem?.GrossProfit,
-            saleItem?.MarginPercentage,
+            showFinancials ? saleItem?.GrossProfit : null,
+            showFinancials ? saleItem?.MarginPercentage : null,
             movements
         );
     }
@@ -441,8 +452,12 @@ public class SaleService : ISaleService
         return $"{prefix}{nextSeq:D4}";
     }
 
-    private static SaleOrderDto MapToDto(SaleOrder so)
+    private bool IsFinancialAuthorized() =>
+        _currentStore.Role == StoreRole.Owner || _currentStore.Role == StoreRole.Admin;
+
+    private SaleOrderDto MapToDto(SaleOrder so)
     {
+        var showFinancials = IsFinancialAuthorized();
         var items = so.Items.Select(i => new SaleItemDto(
             i.Id,
             i.SaleOrderId,
@@ -452,12 +467,12 @@ public class SaleService : ISaleService
             i.Sku,
             i.SerialNumber,
             i.ConditionGradeCode,
-            i.ActualCost,
+            showFinancials ? i.ActualCost : 0m,
             i.UnitPrice,
             i.Discount,
             i.SubTotal,
-            i.GrossProfit,
-            i.MarginPercentage,
+            showFinancials ? i.GrossProfit : 0m,
+            showFinancials ? i.MarginPercentage : 0m,
             i.WarrantyDays
         )).ToList();
 
@@ -485,9 +500,9 @@ public class SaleService : ISaleService
             so.TotalAmount,
             so.DiscountAmount,
             so.NetAmount,
-            so.TotalCost,
-            so.TotalGrossProfit,
-            so.TotalMarginPercentage,
+            showFinancials ? so.TotalCost : 0m,
+            showFinancials ? so.TotalGrossProfit : 0m,
+            showFinancials ? so.TotalMarginPercentage : 0m,
             so.Notes,
             so.CreatedBy,
             so.CreatedAt,

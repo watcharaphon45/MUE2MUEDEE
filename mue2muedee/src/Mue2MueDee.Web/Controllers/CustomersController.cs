@@ -46,6 +46,7 @@ public class CustomersController : ApiControllerBase
         return Success(customer, $"แก้ไขข้อมูลลูกค้า '{customer.Name}' สำเร็จ");
     }
 
+    [Authorize(Roles = "OWNER,ADMIN")]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteCustomer(Guid id)
     {

@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Mue2MueDee.Application.Common.Models;
 using Mue2MueDee.Application.DTOs;
 using Mue2MueDee.Application.Services;
+using Mue2MueDee.Web.Configuration;
 using Mue2MueDee.Web.Controllers.Common;
 
 namespace Mue2MueDee.Web.Controllers;
@@ -16,6 +18,7 @@ public class AuthController : ApiControllerBase
         _authService = authService;
     }
 
+    [EnableRateLimiting(RateLimitingConfiguration.AuthLoginPolicy)]
     [HttpPost("login")]
     [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -37,6 +40,7 @@ public class AuthController : ApiControllerBase
         return Success(response, "สลับร้านค้าเรียบร้อยแล้ว");
     }
 
+    [EnableRateLimiting(RateLimitingConfiguration.AuthSensitivePolicy)]
     [HttpPost("refresh")]
     [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -57,6 +61,8 @@ public class AuthController : ApiControllerBase
         return Success("ออกจากระบบเรียบร้อยแล้ว");
     }
 
+    [Authorize(Roles = "SUPERADMIN")]
+    [EnableRateLimiting(RateLimitingConfiguration.AuthSensitivePolicy)]
     [HttpPost("register")]
     [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
