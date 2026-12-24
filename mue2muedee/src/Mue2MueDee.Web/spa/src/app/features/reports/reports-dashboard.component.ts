@@ -6,6 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ReportsService } from './reports.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { StoreService } from '../store/store.service';
+import { formatStoreHeader } from '../../shared/utils/thai-baht-text';
 import { DatepickerComponent, StatusBadgeComponent } from '../../shared/components';
 import { SalesReportQuery } from './reports.models';
 
@@ -22,7 +24,10 @@ type PresetPeriod = 'today' | 'week' | 'month' | 'last30' | 'custom';
 export class ReportsDashboardComponent implements OnInit {
   protected readonly reportsService = inject(ReportsService);
   protected readonly authService = inject(AuthService);
+  private readonly storeService = inject(StoreService);
   private readonly route = inject(ActivatedRoute);
+
+  readonly printNow = signal<Date>(new Date());
 
   readonly activeTab = signal<ReportTab>('sales');
   readonly selectedPeriod = signal<PresetPeriod>('month');
@@ -127,6 +132,20 @@ export class ReportsDashboardComponent implements OnInit {
 
   exportAgingCsv(): void {
     this.reportsService.downloadStockAgingCsv().subscribe();
+  }
+
+  storeHeader() {
+    return formatStoreHeader(
+      this.storeService.currentStoreDetails(),
+      this.authService.currentStore()?.storeName
+    );
+  }
+
+  printCurrentReport(): void {
+    this.printNow.set(new Date());
+    this.storeService.ensureStoreDetailsLoaded().subscribe(() => {
+      setTimeout(() => window.print(), 50);
+    });
   }
 
   getFilteredAgingItems() {

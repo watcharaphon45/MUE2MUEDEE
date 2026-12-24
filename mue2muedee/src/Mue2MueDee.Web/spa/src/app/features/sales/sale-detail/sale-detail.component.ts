@@ -7,6 +7,9 @@ import { SaleService } from '../sale.service';
 import { StatusBadgeComponent, TextareaComponent } from '../../../shared/components';
 
 import { NotificationService } from '../../../core/notifications/notification.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { StoreService } from '../../store/store.service';
+import { formatStoreHeader, toThaiBahtText } from '../../../shared/utils/thai-baht-text';
 
 @Component({
   selector: 'app-sale-detail',
@@ -24,8 +27,12 @@ import { NotificationService } from '../../../core/notifications/notification.se
 })
 export class SaleDetailComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
+  private readonly authService = inject(AuthService);
+  private readonly storeService = inject(StoreService);
   protected readonly saleService = inject(SaleService);
   private readonly route = inject(ActivatedRoute);
+
+  protected readonly toThaiBahtText = toThaiBahtText;
 
   saleId = signal<string>('');
   showCancelModal = signal<boolean>(false);
@@ -48,8 +55,17 @@ export class SaleDetailComponent implements OnInit {
     this.saleService.getSaleById(id).subscribe();
   }
 
+  storeHeader() {
+    return formatStoreHeader(
+      this.storeService.currentStoreDetails(),
+      this.authService.currentStore()?.storeName
+    );
+  }
+
   printReceipt(): void {
-    window.print();
+    this.storeService.ensureStoreDetailsLoaded().subscribe(() => {
+      setTimeout(() => window.print(), 50);
+    });
   }
 
   openCancel(): void {

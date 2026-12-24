@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MUE2MUEDEE — แบบร่างเอกสาร PDF (A4) สำหรับเลือกใช้งาน</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-sans: 'Prompt', 'Sarabun', 'Segoe UI', Tahoma, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: #e2e8f0;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =====================================================================
+       STUDIO TOOLBAR (Hidden when printing / saving as PDF)
+       ===================================================================== */
+    .studio-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #0f172a;
+      color: #f8fafc;
+      border-bottom: 1px solid #1e293b;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.25);
+    }
+
+    .toolbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toolbar-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-title h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .theme-group {
+      display: inline-flex;
+      background: #1e293b;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      border: 1px solid #334155;
+    }
+
+    .theme-btn {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .theme-btn.active {
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .swatch-modern { background: #0284c7; }
+    .swatch-formal { background: #334155; }
+    .swatch-boutique { background: #b45309; }
+
+    .btn-print {
+      border: none;
+      background: #0284c7;
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease;
+    }
+
+    .btn-print:hover {
+      background: #0369a1;
+    }
+
+    .doc-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .doc-tab {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .doc-tab:hover {
+      border-color: #64748b;
+      color: #ffffff;
+    }
+
+    .doc-tab.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* =====================================================================
+       WORKSPACE & A4 PAPER CONTAINER
+       ===================================================================== */
+    .workspace {
+      padding: 28px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .theme-caption {
+      font-size: 12px;
+      color: #334155;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      padding: 6px 14px;
+      border-radius: 999px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    .preview-stage {
+      --doc-accent: #0284c7;
+      --doc-accent-dark: #0f172a;
+      --doc-accent-soft: #f0f9ff;
+      --doc-accent-border: #bae6fd;
+      --doc-surface: #f8fafc;
+      --doc-border: #cbd5e1;
+      --doc-text: #0f172a;
+      --doc-muted: #475569;
+      --doc-radius: 8px;
+      --doc-header-bg: transparent;
+      --doc-header-text: #0f172a;
+      --doc-th-bg: #f1f5f9;
+      --doc-th-text: #0f172a;
+    }
+
+    /* Theme 1: Modern Sky */
+    .preview-stage[data-theme="modern"] {
+      --doc-accent: #0284c7;
+      --doc-accent-dark: #0369a1;
+      --doc-accent-soft: #f0f9ff;
+      --doc-accent-border: #bae6fd;
+      --doc-surface: #f8fafc;
+      --doc-border: #e2e8f0;
+      --doc-text: #0f172a;
+      --doc-muted: #475569;
+      --doc-radius: 8px;
+      --doc-th-bg: #eff6ff;
+      --doc-th-text: #1e3a8a;
+    }
+
+    /* Theme 2: Classic Formal */
+    .preview-stage[data-theme="formal"] {
+      --doc-accent: #111827;
+      --doc-accent-dark: #000000;
+      --doc-accent-soft: #f3f4f6;
+      --doc-accent-border: #9ca3af;
+      --doc-surface: #f9fafb;
+      --doc-border: #4b5563;
+      --doc-text: #111827;
+      --doc-muted: #374151;
+      --doc-radius: 2px;
+      --doc-th-bg: #e5e7eb;
+      --doc-th-text: #111827;
+    }
+
+    /* Theme 3: Minimal Boutique */
+    .preview-stage[data-theme="boutique"] {
+      --doc-accent: #b45309;
+      --doc-accent-dark: #18181b;
+      --doc-accent-soft: #fffbeb;
+      --doc-accent-border: #fde68a;
+      --doc-surface: #fafaf9;
+      --doc-border: #d6d3d1;
+      --doc-text: #18181b;
+      --doc-muted: #57534e;
+      --doc-radius: 4px;
+      --doc-th-bg: #18181b;
+      --doc-th-text: #fafaf9;
+    }
+
+    .a4-sheet {
+      display: none;
+      width: 210mm;
+      min-height: 297mm;
+      padding: 13mm 15mm;
+      background: #ffffff;
+      color: var(--doc-text);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+      position: relative;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .a4-sheet.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* =====================================================================
+       SHARED A4 DOCUMENT TYPOGRAPHY & BLOCKS
+       ===================================================================== */
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 2px solid var(--doc-accent);
+    }
+
+    .store-brand {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .store-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--doc-radius);
+      background: var(--doc-accent-dark);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      flex-shrink: 0;
+      letter-spacing: 0.03em;
+    }
+
+    .store-name {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--doc-accent-dark);
+    }
+
+    .store-meta {
+      margin: 2px 0 0;
+      font-size: 10px;
+      color: var(--doc-muted);
+      line-height: 1.45;
+    }
+
+    .doc-title-block {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .doc-type-pill {
+      display: inline-block;
+      background: var(--doc-accent-soft);
+      color: var(--doc-accent-dark);
+      border: 1px solid var(--doc-accent-border);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--doc-radius);
+      margin-bottom: 4px;
+    }
+
+    .doc-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--doc-text);
+    }
+
+    .doc-meta-line {
+      font-size: 10.5px;
+      color: var(--doc-muted);
+      margin-top: 2px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+    .font-bold { font-weight: 700; }
+
+    /* Info Grids */
+    .info-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .info-box {
+      background: var(--doc-surface);
+      border: 1px solid var(--doc-border);
+      border-radius: var(--doc-radius);
+      padding: 9px 12px;
+    }
+
+    .info-box-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--doc-accent-dark);
+      margin-bottom: 4px;
+      letter-spacing: 0.03em;
+    }
+
+    .info-row {
+      font-size: 10.5px;
+      margin-bottom: 2px;
+    }
+
+    /* Tables */
+    .doc-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 10.5px;
+    }
+
+    .doc-table th {
+      background: var(--doc-th-bg);
+      color: var(--doc-th-text);
+      border-top: 1px solid var(--doc-border);
+      border-bottom: 1.5px solid var(--doc-accent);
+      padding: 7px 8px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 10px;
+    }
+
+    .doc-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--doc-border);
+      vertical-align: top;
+    }
+
+    .doc-table tfoot td {
+      border-top: 1.5px solid var(--doc-accent);
+      border-bottom: 1.5px solid var(--doc-accent);
+      background: var(--doc-surface);
+      font-weight: 700;
+      padding: 8px;
+    }
+
+    .sub-text {
+      font-size: 9.5px;
+      color: var(--doc-muted);
+    }
+
+    .grade-tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--doc-border);
+      background: var(--doc-surface);
+      font-weight: 700;
+      font-size: 10px;
+    }
+
+    /* Summary & Totals */
+    .bottom-split {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 12px;
+      margin-bottom: 14px;
+      align-items: start;
+    }
+
+    .totals-box {
+      border: 1px solid var(--doc-border);
+      border-radius: var(--doc-radius);
+      overflow: hidden;
+    }
+
+    .total-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--doc-border);
+      font-size: 10.5px;
+    }
+
+    .total-line.grand {
+      background: var(--doc-accent-soft);
+      color: var(--doc-accent-dark);
+      font-weight: 700;
+      font-size: 12.5px;
+      border-bottom: none;
+    }
+
+    .baht-text-bar {
+      background: var(--doc-surface);
+      border: 1px solid var(--doc-border);
+      border-radius: var(--doc-radius);
+      padding: 6px 10px;
+      font-size: 10px;
+      margin-top: 6px;
+    }
+
+    /* Notice / Legal / Warranty Box */
+    .notice-box {
+      border: 1px dashed var(--doc-accent);
+      background: var(--doc-surface);
+      border-radius: var(--doc-radius);
+      padding: 9px 12px;
+      margin-bottom: 14px;
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    .notice-box strong {
+      color: var(--doc-accent-dark);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    /* KPI Strip (Reports) */
+    .kpi-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--doc-surface);
+      border: 1px solid var(--doc-border);
+      border-top: 3px solid var(--doc-accent);
+      border-radius: var(--doc-radius);
+      padding: 8px 10px;
+    }
+
+    .kpi-label {
+      font-size: 9.5px;
+      color: var(--doc-muted);
+      margin-bottom: 2px;
+    }
+
+    .kpi-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--doc-accent-dark);
+    }
+
+    /* Checklist Grid (Inventory) */
+    .checklist-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .check-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid var(--doc-border);
+      border-radius: var(--doc-radius);
+      padding: 6px 10px;
+      font-size: 10px;
+      background: #ffffff;
+    }
+
+    .status-pill {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--doc-border);
+    }
+
+    .status-pass { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .status-minor { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .status-warn { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+
+    /* Signatures & Footer */
+    .signatures-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      margin-top: auto;
+      padding-top: 18px;
+      text-align: center;
+      font-size: 10.5px;
+    }
+
+    .sign-line {
+      border-bottom: 1px dotted #64748b;
+      height: 30px;
+      margin-bottom: 6px;
+    }
+
+    .doc-footer {
+      margin-top: 14px;
+      padding-top: 8px;
+      border-top: 1px solid var(--doc-border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: var(--doc-muted);
+    }
+
+    /* =====================================================================
+       PRINT RULES
+       ===================================================================== */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        background: #ffffff !important;
+      }
+
+      .studio-toolbar,
+      .theme-caption {
+        display: none !important;
+      }
+
+      .workspace {
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .a4-sheet {
+        display: none !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        width: 210mm !important;
+        min-height: 297mm !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+
+      .a4-sheet.active {
+        display: flex !important;
+      }
+    }
+
+    @media (max-width: 840px) {
+      .a4-sheet {
+        width: 100%;
+        min-height: auto;
+        padding: 16px;
+      }
+      .kpi-grid-4,
+      .info-grid-2,
+      .bottom-split,
+      .checklist-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Studio Controls -->
+  <header class="studio-toolbar">
+    <div class="toolbar-inner">
+      <div class="toolbar-top">
+        <div class="brand-title">
+          <span class="brand-badge">PDF STUDIO</span>
+          <h1>MUE2MUEDEE — แบบร่างเอกสาร PDF (ขนาด A4) ยกเว้นสติกเกอร์</h1>
+        </div>
+
+        <div class="toolbar-controls">
+          <div class="theme-group" role="group" aria-label="เลือกธีมเอกสาร PDF">
+            <button type="button" class="theme-btn active" data-theme-select="modern">
+              <span class="swatch swatch-modern"></span>แบบที่ 1: Modern Sky
+            </button>
+            <button type="button" class="theme-btn" data-theme-select="formal">
+              <span class="swatch swatch-formal"></span>แบบที่ 2: Classic Formal
+            </button>
+            <button type="button" class="theme-btn" data-theme-select="boutique">
+              <span class="swatch swatch-boutique"></span>แบบที่ 3: Minimal Boutique
+            </button>
+          </div>
+
+          <button type="button" class="btn-print" onclick="window.print()">
+            🖨️ ทดสอบพิมพ์ / Save as PDF
+          </button>
+        </div>
+      </div>
+
+      <nav class="doc-tabs" aria-label="เลือกหน้าเอกสาร PDF">
+        <button type="button" class="doc-tab active" data-doc-select="sale-receipt">1. ใบเสร็จ / ใบรับประกัน (ขาย)</button>
+        <button type="button" class="doc-tab" data-doc-select="purchase-contract">2. สัญญาและใบรับซื้อ (รับซื้อ)</button>
+        <button type="button" class="doc-tab" data-doc-select="inventory-sheet">3. ใบตรวจสภาพสินค้า (คลัง)</button>
+        <button type="button" class="doc-tab" data-doc-select="sales-report">4. รายงานยอดขาย &amp; กำไร</button>
+        <button type="button" class="doc-tab" data-doc-select="stock-aging">5. รายงานอายุสต็อก (Aging)</button>
+        <button type="button" class="doc-tab" data-doc-select="pnl-report">6. งบกำไรขาดทุน &amp; เงินสด (บัญชี)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="theme-caption" id="themeCaption">
+      กำลังแสดง: <strong>แบบที่ 1: Modern Sky</strong> — โทนฟ้า-สเลต ทันสมัย เข้ากับหน้าเว็บแอป
+    </div>
+
+    <div class="preview-stage" id="previewStage" data-theme="modern">
+      <!-- =================================================================
+           DOC 1: SALE RECEIPT / WARRANTY
+           ================================================================= -->
+      <section class="a4-sheet active" id="doc-sale-receipt">
+        <div class="doc-header">
+          <div class="store-brand">
+            <div class="store-logo">WC</div>
+            <div>
+              <h2 class="store-name">Wat'Camera Wutthakat</h2>
+              <p class="store-meta">
+                128/4 ถ.วุฒากาศ แขวงตลาดพลู เขตธนบุรี กรุงเทพฯ 10600<br />
+                โทร: 089-123-4567 • Line: @watcamera • เลขประจำตัวผู้เสียภาษี: 0105564001234
+              </p>
+            </div>
+          </div>
+          <div class="doc-title-block">
+            <span class="doc-type-pill">ใบเสร็จรับเงิน / ใบรับประกัน</span>
+            <h3 class="doc-title">ใบส่งมอบสินค้ามือสอง</h3>
+            <div class="doc-meta-line">เลขที่บิล: <strong class="mono">SO-2612-0002</strong></div>
+            <div class="doc-meta-line">วันที่ออกเอกสาร: 21 ธันวาคม 2569 • 23:31 น.</div>
+          </div>
+        </div>
+
+        <div class="info-grid-2">
+          <div class="info-box">
+            <div class="info-box-title">ข้อมูลลูกค้าผู้ซื้อ (Customer)</div>
+            <div class="info-row">ชื่อ-สกุล: <strong>ลูกค้าหน้าร้าน (Walk-in)</strong></div>
+            <div class="info-row">เบอร์โทรศัพท์: 081-999-8877</div>
+            <div class="info-row">หมายเหตุ: ทดสอบโฟกัสและชัตเตอร์หน้าร้านเรียบร้อย</div>
+          </div>
+          <div class="info-box">
+            <div class="info-box-title">ข้อมูลการขาย (Order Info)</div>
+            <div class="info-row">พนักงานผู้ขาย: <strong>watcharaphon_p</strong></div>
+            <div class="info-row">ช่องทางชำระเงิน: <strong>พร้อมเพย์ (PromptPay)</strong></div>
+            <div class="info-row">สถานะบิล: <strong>เสร็จสมบูรณ์ (Completed)</strong></div>
+          </div>
+        </div>
+
+        <table class="doc-table">
+          <thead>
+            <tr>
+              <th class="text-center" style="width: 36px;">#</th>
+              <th>รายการสินค้า / รุ่น</th>
+              <th style="width: 110px;">Serial Number</th>
+              <th class="text-center" style="width: 55px;">เกรด</th>
+              <th class="text-center" style="width: 75px;">รับประกัน</th>
+              <th class="text-right" style="width: 85px;">ราคาตั้ง</th>
+              <th class="text-right" style="width: 90px;">ยอดสุทธิ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-center">1</td>
+              <td>
+                <strong>Sony Alpha A7 III (Body)</strong>
+                <div class="sub-text mono">SKU: CAM-2612-0001 • ชัตเตอร์ 14,250</div>
+              </td>
+              <td class="mono font-bold">123654</td>
+              <td class="text-center"><span class="grade-tag">A</span></td>
+              <td class="text-center">30 วัน</td>
+              <td class="text-right mono">฿25,000.00</td>
+              <td class="text-right mono font-bold">฿25,000.00</td>
+            </tr>
+            <tr>
+              <td class="text-center">2</td>
+              <td>
+                <strong>แบตเตอรี่แท้ Sony NP-FZ100 (ก้อนเสริม)</strong>
+                <div class="sub-text mono">SKU: ACC-2612-0014</div>
+              </td>
+              <td class="mono font-bold">BAT-88412</td>
+              <td class="text-center"><span class="grade-tag">A</span></td>
+              <td class="text-center">15 วัน</td>
+              <td class="text-right mono">฿1,500.00</td>
+              <td class="text-right mono font-bold">฿1,200.00</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="bottom-split">
+          <div>
+            <div class="info-box">
+              <div class="info-box-title">รายละเอียดการรับชำระเงิน (Payment)</div>
+              <div class="info-row">21 ธ.ค. 2569 23:31 • พร้อมเพย์ (PromptPay) • Ref: <span class="mono">PP-992841</span></div>
+              <div class="info-row">ยอดชำระแล้ว: <strong class="mono">฿26,200.00</strong> (ชำระครบถ้วน)</div>
+            </div>
+            <div class="baht-text-bar">
+              ตัวอักษร: <strong>(สองหมื่นหกพันสองร้อยบาทถ้วน)</strong>
+            </div>
+          </div>
+
+          <div class="totals-box">
+            <div class="total-line">
+              <span>ยอดรวมสินค้า</span>
+              <span class="mono">฿26,500.00</span>
+            </div>
+            <div class="total-line">
+              <span>ส่วนลดรวม</span>
+              <span class="mono">-฿300.00</span>
+            </div>
+            <div class="total-line grand">
+              <span>ยอดขายสุทธิทั้งสิ้น</span>
+              <span class="mono">฿26,200.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="notice-box">
+          <strong>เงื่อนไขการรับประกันสินค้ามือสอง (Warranty Terms)</strong>
+          1. ร้านรับประกันการทำงานปกติของตัวเครื่องและเลนส์ตามจำนวนวันที่ระบุนับจากวันที่ส่งมอบสินค้า<br />
+          2. การรับประกันไม่ครอบคลุมกรณีตกกระแทก ตกน้ำ ชื้น/ราขึ้นภายหลัง แกะซ่อมแซมเอง ใช้งานผิดประเภท หรือวอยด์รับประกันฉีกขาด<br />
+          3. กรุณาแสดงใบเสร็จรับเงินฉบับนี้ หรือแจ้งเลขที่บิล / Serial Number เพื่อใช้สิทธิ์รับประกัน
+        </div>
+
+        <div class="signatures-grid">
+          <div>
+            <div class="sign-line"></div>
+            <div>ลงชื่อ ....................................................... ผู้รับมอบสินค้า</div>
+            <div class="sub-text">(ลูกค้าหน้าร้าน / ผู้ซื้อ)</div>
+          </div>
+          <div>
+            <div class="sign-line"></div>
+            <div>ลงชื่อ ....................................................... ผู้ส่งมอบสินค้า</div>
+            <div class="sub-text">(Wat'Camera Wutthakat)</div>
+          </div>
+        </div>
+
+        <div class="doc-footer">
+          <span>MUE2MUEDEE POS &amp; Inventory System</span>
+          <span>เอกสารอ้างอิง SO-2612-0002 • หน้า 1 / 1</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           DOC 2: PURCHASE CONTRACT
+           ================================================================= -->
+      <section class="a4-sheet" id="doc-purchase-contract">
+        <div class="doc-header">
+          <div class="store-brand">
+            <div class="store-logo">WC</div>
+            <div>
+              <h2 class="store-name">Wat'Camera Wutthakat</h2>
+              <p class="store-meta">
+                128/4 ถ.วุฒากาศ แขวงตลาดพลู เขตธนบุรี กรุงเทพฯ 10600<br />
+                โทร: 089-123-4567 • ใบอนุญาตค้าของเก่าเลขที่ กท.1084/2568
+              </p>
+            </div>
+          </div>
+          <div class="doc-title-block">
+            <span class="doc-type-pill">หนังสือสัญญาซื้อขาย &amp; ใบสำคัญรับซื้อ</span>
+            <h3 class="doc-title">ใบรับซื้อสินค้ามือสอง</h3>
+            <div class="doc-meta-line">เลขที่เอกสาร: <strong class="mono">PO-2612-0008</strong></div>
+            <div class="doc-meta-line">วันที่ทำสัญญา: 20 ธันวาคม 2569 • 15:10 น.</div>
+          </div>
+        </div>
+
+        <div class="info-grid-2">
+          <div class="info-box">
+            <div class="info-box-title">ผู้ขายสินค้า (Seller / Customer)</div>
+            <div class="info-row">ชื่อ-นามสกุล: <strong>นายธนพล รักกล้อง</strong></div>
+            <div class="info-row">เลขบัตรประชาชน: <strong class="mono">1-1008-00452-XX-X</strong></div>
+            <div class="info-row">เบอร์โทรศัพท์: 086-555-1234</div>
+          </div>
+          <div class="info-box">
+            <div class="info-box-title">ผู้รับซื้อ (Buyer / Store)</div>
+            <div class="info-row">ร้าน: <strong>Wat'Camera Wutthakat</strong></div>
+            <div class="info-row">ผู้ตรวจรับสินค้า: <strong>watcharaphon_p</strong></div>
+            <div class="info-row">สถานะเอกสาร: <strong>รับเข้าคลังแล้ว (Received)</strong></div>
+          </div>
+        </div>
+
+        <table class="doc-table">
+          <thead>
+            <tr>
+              <th class="text-center" style="width: 34px;">#</th>
+              <th>รายการสินค้า / รุ่น</th>
+              <th style="width: 100px;">Serial Number</th>
+              <th style="width: 105px;">สภาพ / ชัตเตอร์</th>
+              <th>อุปกรณ์ที่มาด้วย</th>
+              <th class="text-right" style="width: 92px;">ราคารับซื้อ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-center">1</td>
+              <td>
+                <strong>Sony FE 24-70mm f/2.8 GM II</strong>
+                <div class="sub-text">ตำหนิ: รอยขนแมวเล็กน้อยที่ฮูด เลนส์ใสไร้ฝ้ารา</div>
+              </td>
+              <td class="mono font-bold">3901284</td>
+              <td>เกรด A<div class="sub-text">ไม่ระบุชัตเตอร์</div></td>
+              <td>กล่อง, ฮูดแท้, ฝาหน้า-หลัง, กระเป๋าเลนส์</td>
+              <td class="text-right mono font-bold">฿42,000.00</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="5" class="text-right">รวมยอดเงินรับซื้อทั้งสิ้น (Total Agreed Price):</td>
+              <td class="text-right mono">฿42,000.00</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="bottom-split">
+          <div class="info-box">
+            <div class="info-box-title">การจ่ายเงินให้ผู้ขาย (Payment Disbursement)</div>
+            <div class="info-row">ช่องทาง: <strong>โอนผ่านธนาคาร (KBANK)</strong> • Ref: <span class="mono">SLIP-KB-77412</span></div>
+            <div class="info-row">ยอดจ่ายแล้ว: <strong class="mono">฿42,000.00</strong> (วันที่ 20 ธ.ค. 2569 15:25 น.)</div>
+          </div>
+          <div class="baht-text-bar" style="margin-top: 0;">
+            ยอดจ่ายเป็นตัวอักษร:<br />
+            <strong>(สี่หมื่นสองพันบาทถ้วน)</strong>
+          </div>
+        </div>
+
+        <div class="notice-box">
+          <strong>ข้อตกลงและคำรับรองกรรมสิทธิ์ของผู้ขาย (Legal Ownership Declaration)</strong>
+          ข้าพเจ้าผู้ขายขอรับรองว่า เป็นเจ้าของกรรมสิทธิ์ในสินค้าและอุปกรณ์ตามรายการข้างต้นโดยชอบด้วยกฎหมาย มิได้เป็นทรัพย์สินที่ได้มาจากการกระทำความผิด การโจรกรรม ยักยอก ฉ้อโกง หรือติดภาระผูกพันใดๆ และยินยอมให้ร้านตรวจสอบหลักฐานประจำตัวตามกฎหมายค้าของเก่า หากเกิดข้อพิพาททางแพ่งหรืออาญาในภายหลัง ข้าพเจ้ายินยอมรับผิดชอบชดใช้ค่าเสียหายแก่ร้านเต็มจำนวนแต่เพียงผู้เดียว
+        </div>
+
+        <div class="signatures-grid">
+          <div>
+            <div class="sign-line"></div>
+            <div>ลงชื่อ ....................................................... ผู้ขาย / ผู้รับเงิน</div>
+            <div class="sub-text">(นายธนพล รักกล้อง)</div>
+          </div>
+          <div>
+            <div class="sign-line"></div>
+            <div>ลงชื่อ ....................................................... ผู้รับซื้อ / พยาน</div>
+            <div class="sub-text">(Wat'Camera Wutthakat)</div>
+          </div>
+        </div>
+
+        <div class="doc-footer">
+          <span>เอกสารสำคัญทางการค้าและบัญชีรับซื้อ</span>
+          <span>อ้างอิง PO-2612-0008 • หน้า 1 / 1</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           DOC 3: INVENTORY CONDITION SHEET
+           ================================================================= -->
+      <section class="a4-sheet" id="doc-inventory-sheet">
+        <div class="doc-header">
+          <div class="store-brand">
+            <div class="store-logo">WC</div>
+            <div>
+              <h2 class="store-name">Wat'Camera Wutthakat</h2>
+              <p class="store-meta">
+                128/4 ถ.วุฒากาศ แขวงตลาดพลู เขตธนบุรี กรุงเทพฯ 10600 • โทร: 089-123-4567
+              </p>
+            </div>
+          </div>
+          <div class="doc-title-block">
+            <span class="doc-type-pill">ใบตรวจสภาพสินค้า (QC Sheet)</span>
+            <h3 class="doc-title">ข้อมูลและผลตรวจเช็คสภาพ</h3>
+            <div class="doc-meta-line">SKU: <strong class="mono">CAM-2612-0001</strong></div>
+            <div class="doc-meta-line">อัปเดตล่าสุด: 21 ธันวาคม 2569</div>
+          </div>
+        </div>
+
+        <div class="info-grid-2">
+          <div class="info-box">
+            <div class="info-box-title">ข้อมูลตัวเครื่อง / รุ่นสินค้า</div>
+            <div class="info-row">สินค้า: <strong>Sony Alpha A7 III (Body)</strong></div>
+            <div class="info-row">ยี่ห้อ / หมวดหมู่: <strong>Sony • กล้อง Mirrorless</strong></div>
+            <div class="info-row">Serial Number: <strong class="mono">123654</strong></div>
+            <div class="info-row">เกรดสภาพ: <span class="grade-tag">เกรด A (สภาพสวยมาก)</span></div>
+          </div>
+          <div class="info-box">
+            <div class="info-box-title">ข้อมูลการใช้งาน &amp; ราคาขายหน้าร้าน</div>
+            <div class="info-row">จำนวนชัตเตอร์: <strong class="mono">14,250</strong> ครั้ง</div>
+            <div class="info-row">อุปกรณ์ที่มาด้วย: <strong>กล่องแท้, แบตแท้, สายคล้องคอ, ที่ชาร์จ</strong></div>
+            <div class="info-row">อาการตำหนิ: <strong>มีรอยขนแมวเล็กน้อยที่ฐานล่าง</strong></div>
+            <div class="info-row">ราคาขายตั้งหน้าร้าน: <strong class="mono" style="font-size: 13px;">฿25,000.00</strong></div>
+          </div>
+        </div>
+
+        <div style="font-weight: 700; font-size: 11px; margin-bottom: 8px; color: var(--doc-accent-dark);">
+          ผลการตรวจเช็คสภาพอย่างละเอียด (Inspection Checklist — 8 รายการ)
+        </div>
+        <div class="checklist-grid">
+          <div class="check-item"><span>1. เซนเซอร์ (Sensor Cleanliness)</span><span class="status-pill status-pass">ผ่าน (ใสสะอาด)</span></div>
+          <div class="check-item"><span>2. ม่านชัตเตอร์ (Shutter Mechanism)</span><span class="status-pill status-pass">ผ่าน (ปกติ)</span></div>
+          <div class="check-item"><span>3. ระบบโฟกัส (Auto Focus / Eye-AF)</span><span class="status-pill status-pass">ผ่าน (แม่นยำ)</span></div>
+          <div class="check-item"><span>4. จอ LCD &amp; ช่องมองภาพ EVF</span><span class="status-pill status-pass">ผ่าน (ไม่เหลือง)</span></div>
+          <div class="check-item"><span>5. ปุ่มกดและวงแหวนควบคุม</span><span class="status-pill status-pass">ผ่าน (แน่นดี)</span></div>
+          <div class="check-item"><span>6. พอร์ตเชื่อมต่อ / ช่องเสียบการ์ด</span><span class="status-pill status-pass">ผ่าน (ปกติ)</span></div>
+          <div class="check-item"><span>7. ยางรอบตัวเครื่องและฐานล่าง</span><span class="status-pill status-minor">รอยเล็กน้อย</span></div>
+          <div class="check-item"><span>8. แบตเตอรี่และระบบชาร์จไฟ</span><span class="status-pill status-pass">ผ่าน (92%)</span></div>
+        </div>
+
+        <div class="notice-box">
+          <strong>หมายเหตุสำหรับลูกค้าและเจ้าหน้าที่หน้าร้าน</strong>
+          เอกสารฉบับนี้ใช้ยืนยันผลการตรวจเช็คสภาพสินค้าก่อนวางจำหน่าย (ไม่มีข้อมูลต้นทุนรับซื้อของร้าน) ลูกค้าสามารถสแกน QR Code บนสติกเกอร์สินค้าเพื่อดูข้อมูลหน้าร้านออนไลน์ได้
+        </div>
+
+        <div class="signatures-grid">
+          <div>
+            <div class="sign-line"></div>
+            <div>ลงชื่อ ....................................................... ช่างผู้ตรวจเช็ค</div>
+            <div class="sub-text">(เจ้าหน้าที่คลังสินค้า)</div>
+          </div>
+          <div>
+            <div class="sign-line"></div>
+            <div>ลงชื่อ ....................................................... ผู้อนุมัติวางขาย</div>
+            <div class="sub-text">(หัวหน้าสาขา / Owner)</div>
+          </div>
+        </div>
+
+        <div class="doc-footer">
+          <span>MUE2MUEDEE Inventory QC Record</span>
+          <span>SKU: CAM-2612-0001 • หน้า 1 / 1</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           DOC 4: SALES & PROFIT REPORT
+           ================================================================= -->
+      <section class="a4-sheet" id="doc-sales-report">
+        <div class="doc-header">
+          <div class="store-brand">
+            <div class="store-logo">WC</div>
+            <div>
+              <h2 class="store-name">Wat'Camera Wutthakat</h2>
+              <p class="store-meta">รายงานผู้บริหาร (Owner / Admin Only)</p>
+            </div>
+          </div>
+          <div class="doc-title-block">
+            <span class="doc-type-pill">รายงานสรุปยอดขาย &amp; กำไร</span>
+            <h3 class="doc-title">Sales Performance Report</h3>
+            <div class="doc-meta-line">ช่วงวันที่: <strong>1 – 31 ธันวาคม 2569</strong></div>
+            <div class="doc-meta-line">พิมพ์เมื่อ: 24 ธันวาคม 2569 • 15:00 น.</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid-4">
+          <div class="kpi-card">
+            <div class="kpi-label">ยอดขายสุทธิ (Net Sales)</div>
+            <div class="kpi-value mono">฿186,400</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ต้นทุนขายรวม (COGS)</div>
+            <div class="kpi-value mono">฿148,900</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">กำไรขั้นต้น (Gross Profit)</div>
+            <div class="kpi-value mono">฿37,500</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">อัตรากำไรเฉลี่ย (Margin)</div>
+            <div class="kpi-value mono">20.1%</div>
+          </div>
+        </div>
+
+        <div class="info-box" style="margin-bottom: 14px;">
+          <div class="info-box-title">สัดส่วนยอดขายตามช่องทางชำระเงิน</div>
+          <div class="info-row">
+            • <strong>PromptPay / โอนธนาคาร:</strong> ฿142,400 (76.4%) &nbsp;&nbsp;|&nbsp;&nbsp;
+            • <strong>เงินสด (Cash):</strong> ฿28,000 (15.0%) &nbsp;&nbsp;|&nbsp;&nbsp;
+            • <strong>บัตรเครดิต:</strong> ฿16,000 (8.6%)
+          </div>
+        </div>
+
+        <table class="doc-table">
+          <thead>
+            <tr>
+              <th style="width: 95px;">เลขที่บิล</th>
+              <th style="width: 85px;">วันที่ขาย</th>
+              <th>ลูกค้า / รายการหลัก</th>
+              <th class="text-right" style="width: 85px;">ยอดสุทธิ</th>
+              <th class="text-right" style="width: 85px;">ต้นทุน</th>
+              <th class="text-right" style="width: 80px;">กำไร</th>
+              <th class="text-right" style="width: 55px;">Margin</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono font-bold">SO-2612-0001</td>
+              <td>18 ธ.ค. 69</td>
+              <td>คุณวรวิทย์ • Fujifilm X-T5 (Body)</td>
+              <td class="text-right mono">฿44,900</td>
+              <td class="text-right mono">฿36,500</td>
+              <td class="text-right mono font-bold">+฿8,400</td>
+              <td class="text-right mono">18.7%</td>
+            </tr>
+            <tr>
+              <td class="mono font-bold">SO-2612-0002</td>
+              <td>21 ธ.ค. 69</td>
+              <td>ลูกค้าหน้าร้าน • Sony A7 III + แบตแท้</td>
+              <td class="text-right mono">฿26,200</td>
+              <td class="text-right mono">฿20,800</td>
+              <td class="text-right mono font-bold">+฿5,400</td>
+              <td class="text-right mono">20.6%</td>
+            </tr>
+            <tr>
+              <td class="mono font-bold">SO-2612-0003</td>
+              <td>22 ธ.ค. 69</td>
+              <td>คุณณัฐพล • Canon RF 24-70mm f/2.8L</td>
+              <td class="text-right mono">฿61,500</td>
+              <td class="text-right mono">฿49,000</td>
+              <td class="text-right mono font-bold">+฿12,500</td>
+              <td class="text-right mono">20.3%</td>
+            </tr>
+            <tr>
+              <td class="mono font-bold">SO-2612-0004</td>
+              <td>24 ธ.ค. 69</td>
+              <td>คุณกิตติ • Sony FE 35mm f/1.4 GM</td>
+              <td class="text-right mono">฿37,800</td>
+              <td class="text-right mono">฿30,100</td>
+              <td class="text-right mono font-bold">+฿7,700</td>
+              <td class="text-right mono">20.4%</td>
+            </tr>
+            <tr>
+              <td class="mono font-bold">SO-2612-0005</td>
+              <td>24 ธ.ค. 69</td>
+              <td>ลูกค้าหน้าร้าน • Godox V1S Flash</td>
+              <td class="text-right mono">฿16,000</td>
+              <td class="text-right mono">฿12,500</td>
+              <td class="text-right mono font-bold">+฿3,500</td>
+              <td class="text-right mono">21.9%</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3" class="text-right">รวมทั้งหมด (5 บิลสำเร็จ):</td>
+              <td class="text-right mono">฿186,400</td>
+              <td class="text-right mono">฿148,900</td>
+              <td class="text-right mono">+฿37,500</td>
+              <td class="text-right mono">20.1%</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="doc-footer">
+          <span>ข้อมูลลับเฉพาะเจ้าของร้านและผู้ดูแลระบบ (Confidential)</span>
+          <span>MUE2MUEDEE Analytics • หน้า 1 / 1</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           DOC 5: STOCK AGING REPORT
+           ================================================================= -->
+      <section class="a4-sheet" id="doc-stock-aging">
+        <div class="doc-header">
+          <div class="store-brand">
+            <div class="store-logo">WC</div>
+            <div>
+              <h2 class="store-name">Wat'Camera Wutthakat</h2>
+              <p class="store-meta">รายงานวิเคราะห์สินค้าค้างสต็อก (Stock Aging Analysis)</p>
+            </div>
+          </div>
+          <div class="doc-title-block">
+            <span class="doc-type-pill">รายงานอายุสต็อก</span>
+            <h3 class="doc-title">Stock Aging Report</h3>
+            <div class="doc-meta-line">ข้อมูล ณ วันที่: <strong>24 ธันวาคม 2569</strong></div>
+            <div class="doc-meta-line">สถานะสินค้า: พร้อมขายในคลัง (Available)</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid-4">
+          <div class="kpi-card">
+            <div class="kpi-label">สินค้าพร้อมขาย</div>
+            <div class="kpi-value mono">24 ชิ้น</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ทุนจมในคลังรวม</div>
+            <div class="kpi-value mono">฿412,500</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">มูลค่าราคาขายรวม</div>
+            <div class="kpi-value mono">฿508,900</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ค้างสต็อก &gt; 60 วัน</div>
+            <div class="kpi-value mono">4 ชิ้น</div>
+          </div>
+        </div>
+
+        <div class="info-box" style="margin-bottom: 14px;">
+          <div class="info-box-title">สรุปช่วงอายุสต็อก (Aging Buckets)</div>
+          <div class="info-row">
+            • <strong>0–30 วัน:</strong> 14 ชิ้น (฿225,000) &nbsp;|&nbsp;
+            • <strong>31–60 วัน:</strong> 6 ชิ้น (฿112,000) &nbsp;|&nbsp;
+            • <strong>61–90 วัน:</strong> 3 ชิ้น (฿54,500) &nbsp;|&nbsp;
+            • <strong>&gt; 90 วัน:</strong> 1 ชิ้น (฿21,000)
+          </div>
+        </div>
+
+        <table class="doc-table">
+          <thead>
+            <tr>
+              <th style="width: 105px;">SKU</th>
+              <th>รุ่นสินค้า / Serial Number</th>
+              <th class="text-center" style="width: 45px;">เกรด</th>
+              <th style="width: 82px;">วันที่รับเข้า</th>
+              <th class="text-center" style="width: 72px;">อายุ (วัน)</th>
+              <th class="text-right" style="width: 85px;">ต้นทุนรวม</th>
+              <th class="text-right" style="width: 85px;">ราคาขาย</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono font-bold">LNS-2609-0011</td>
+              <td>Canon EF 70-200mm f/2.8L IS II<div class="sub-text mono">S/N: 88210044</div></td>
+              <td class="text-center"><span class="grade-tag">B</span></td>
+              <td>15 ก.ย. 69</td>
+              <td class="text-center"><span class="status-pill status-warn">100 วัน</span></td>
+              <td class="text-right mono">฿21,000</td>
+              <td class="text-right mono">฿26,900</td>
+            </tr>
+            <tr>
+              <td class="mono font-bold">CAM-2610-0019</td>
+              <td>Nikon Z6 II (Body)<div class="sub-text mono">S/N: 6044219 • 28,100 sc</div></td>
+              <td class="text-center"><span class="grade-tag">A</span></td>
+              <td>18 ต.ค. 69</td>
+              <td class="text-center"><span class="status-pill status-minor">67 วัน</span></td>
+              <td class="text-right mono">฿28,500</td>
+              <td class="text-right mono">฿34,900</td>
+            </tr>
+            <tr>
+              <td class="mono font-bold">LNS-2610-0024</td>
+              <td>Sigma 85mm f/1.4 DG DN Art (E)<div class="sub-text mono">S/N: 55102931</div></td>
+              <td class="text-center"><span class="grade-tag">A</span></td>
+              <td>23 ต.ค. 69</td>
+              <td class="text-center"><span class="status-pill status-minor">62 วัน</span></td>
+              <td class="text-right mono">฿19,500</td>
+              <td class="text-right mono">฿24,500</td>
+            </tr>
+            <tr>
+              <td class="mono font-bold">CAM-2612-0005</td>
+              <td>Sony FE 24-70mm f/2.8 GM II<div class="sub-text mono">S/N: 3901284</div></td>
+              <td class="text-center"><span class="grade-tag">A</span></td>
+              <td>20 ธ.ค. 69</td>
+              <td class="text-center"><span class="status-pill status-pass">4 วัน</span></td>
+              <td class="text-right mono">฿42,000</td>
+              <td class="text-right mono">฿51,900</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="notice-box">
+          <strong>คำแนะนำการบริหารคลัง</strong>
+          รายการที่มีอายุเกิน 60 วันขึ้นไป แนะนำพิจารณาปรับลดราคาหรือจัดโปรโมชันเพื่อเร่งหมุนเวียนเงินสดกลับมาใช้รับซื้อสินค้าหมุนเร็ว
+        </div>
+
+        <div class="doc-footer">
+          <span>MUE2MUEDEE Inventory Analytics</span>
+          <span>Stock Aging Snapshot • หน้า 1 / 1</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           DOC 6: ACCOUNTING P&L & CASHFLOW REPORT
+           ================================================================= -->
+      <section class="a4-sheet" id="doc-pnl-report">
+        <div class="doc-header">
+          <div class="store-brand">
+            <div class="store-logo">WC</div>
+            <div>
+              <h2 class="store-name">Wat'Camera Wutthakat</h2>
+              <p class="store-meta">
+                รายงานบัญชีการเงินร้าน (แนวทางระบบบัญชีระดับ 1)<br />
+                เลขประจำตัวผู้เสียภาษี: 0105564001234
+              </p>
+            </div>
+          </div>
+          <div class="doc-title-block">
+            <span class="doc-type-pill">งบกำไรขาดทุน &amp; กระแสเงินสด</span>
+            <h3 class="doc-title">Profit &amp; Loss Statement</h3>
+            <div class="doc-meta-line">งวดบัญชี: <strong>1 – 31 ธันวาคม 2569</strong></div>
+            <div class="doc-meta-line">สกุลเงิน: บาท (THB)</div>
+          </div>
+        </div>
+
+        <table class="doc-table">
+          <thead>
+            <tr>
+              <th>หมวดบัญชี / รายการ</th>
+              <th class="text-right" style="width: 120px;">จำนวนเงิน (บาท)</th>
+              <th class="text-right" style="width: 80px;">% ต่อยอดขาย</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. รายได้จากการขายสินค้า (Net Sales Revenue)</strong></td>
+              <td class="text-right mono font-bold">186,400.00</td>
+              <td class="text-right mono">100.0%</td>
+            </tr>
+            <tr>
+              <td><strong>2. หัก ต้นทุนสินค้าที่ขาย (COGS — ทุนรับซื้อ + ค่าซ่อม/ทำความสะอาด)</strong></td>
+              <td class="text-right mono">(148,900.00)</td>
+              <td class="text-right mono">79.9%</td>
+            </tr>
+            <tr style="background: var(--doc-accent-soft);">
+              <td><strong>กำไรขั้นต้น (Gross Profit)</strong></td>
+              <td class="text-right mono font-bold">37,500.00</td>
+              <td class="text-right mono font-bold">20.1%</td>
+            </tr>
+            <tr>
+              <td colspan="3" style="font-weight: 700; color: var(--doc-accent-dark); background: var(--doc-surface);">
+                3. หัก ค่าใช้จ่ายดำเนินงานร้าน (Operating Expenses)
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-left: 20px;">• ค่าเช่าร้านและค่าส่วนกลาง</td>
+              <td class="text-right mono">12,000.00</td>
+              <td class="text-right mono">6.4%</td>
+            </tr>
+            <tr>
+              <td style="padding-left: 20px;">• ค่าไฟฟ้า / น้ำประปา / อินเทอร์เน็ต</td>
+              <td class="text-right mono">2,450.00</td>
+              <td class="text-right mono">1.3%</td>
+            </tr>
+            <tr>
+              <td style="padding-left: 20px;">• ค่าโฆษณาและโปรโมตเพจ (Facebook / TikTok Ads)</td>
+              <td class="text-right mono">3,500.00</td>
+              <td class="text-right mono">1.9%</td>
+            </tr>
+            <tr>
+              <td style="padding-left: 20px;">• ค่ากล่องพัสดุ / วัสดุกันกระแทก / ค่าจัดส่ง</td>
+              <td class="text-right mono">1,150.00</td>
+              <td class="text-right mono">0.6%</td>
+            </tr>
+            <tr>
+              <td style="padding-left: 20px;">• ค่าอุปกรณ์ทำความสะอาดเซนเซอร์และซิลิกาเจล</td>
+              <td class="text-right mono">600.00</td>
+              <td class="text-right mono">0.3%</td>
+            </tr>
+            <tr>
+              <td><strong>รวมค่าใช้จ่ายดำเนินงานทั้งหมด</strong></td>
+              <td class="text-right mono font-bold">(19,700.00)</td>
+              <td class="text-right mono">10.6%</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>กำไรสุทธิประจำงวด (Net Profit)</td>
+              <td class="text-right mono">฿17,800.00</td>
+              <td class="text-right mono">9.5%</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="info-grid-2">
+          <div class="info-box">
+            <div class="info-box-title">ยอดเงินคงเหลือตามบัญชี (Cash &amp; Bank Accounts)</div>
+            <div class="info-row">• ลิ้นชักเงินสดหน้าร้าน: <strong class="mono">฿24,500.00</strong></div>
+            <div class="info-row">• บัญชีธนาคารกสิกรไทย (PromptPay): <strong class="mono">฿198,250.00</strong></div>
+            <div class="info-row">• รวมเงินสดและเงินฝากคงเหลือ: <strong class="mono">฿222,750.00</strong></div>
+          </div>
+          <div class="info-box">
+            <div class="info-box-title">สรุปกระแสเงินสดสุทธิในงวด</div>
+            <div class="info-row">เงินเข้า (รับชำระค่าขาย): <strong class="mono">+฿186,400.00</strong></div>
+            <div class="info-row">เงินออก (รับซื้อสินค้า + ค่าใช้จ่ายร้าน): <strong class="mono">-฿162,700.00</strong></div>
+            <div class="info-row">กระแสเงินสดสุทธิประจำเดือน: <strong class="mono">+฿23,700.00</strong></div>
+          </div>
+        </div>
+
+        <div class="signatures-grid">
+          <div>
+            <div class="sign-line"></div>
+            <div>ลงชื่อ ....................................................... ผู้จัดทำรายงาน</div>
+            <div class="sub-text">(ผู้ดูแลระบบ / บัญชีร้าน)</div>
+          </div>
+          <div>
+            <div class="sign-line"></div>
+            <div>ลงชื่อ ....................................................... เจ้าของร้านผู้อนุมัติ</div>
+            <div class="sub-text">(Wat'Camera Wutthakat)</div>
+          </div>
+        </div>
+
+        <div class="doc-footer">
+          <span>MUE2MUEDEE Accounting Preview (ร่างประกอบการออกแบบ)</span>
+          <span>งวดธันวาคม 2569 • หน้า 1 / 1</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const stage = document.getElementById('previewStage');
+      const caption = document.getElementById('themeCaption');
+
+      const themeDescriptions = {
+        modern: '<strong>แบบที่ 1: Modern Sky</strong> — โทนฟ้า-สเลต ทันสมัย เข้ากับหน้าเว็บแอป',
+        formal: '<strong>แบบที่ 2: Classic Formal</strong> — โทนขาว-ดำ เส้นคม ประหยัดหมึก เหมาะส่งบัญชี',
+        boutique: '<strong>แบบที่ 3: Minimal Boutique</strong> — โทนดำถ่าน-ทองอำพัน สไตล์ร้านกล้องพรีเมียม'
+      };
+
+      document.querySelectorAll('[data-theme-select]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const theme = btn.getAttribute('data-theme-select');
+          stage.setAttribute('data-theme', theme);
+          caption.innerHTML = 'กำลังแสดง: ' + (themeDescriptions[theme] || '');
+
+          document.querySelectorAll('[data-theme-select]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      document.querySelectorAll('[data-doc-select]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const docId = btn.getAttribute('data-doc-select');
+
+          document.querySelectorAll('[data-doc-select]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          document.querySelectorAll('.a4-sheet').forEach((sheet) => {
+            sheet.classList.toggle('active', sheet.id === 'doc-' + docId);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

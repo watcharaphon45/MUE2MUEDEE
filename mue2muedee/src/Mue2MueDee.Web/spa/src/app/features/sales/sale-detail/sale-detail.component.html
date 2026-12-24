@@ -1,6 +1,6 @@
 <div class="detail-container">
   <!-- Top Bar -->
-  <div class="top-bar">
+  <div class="top-bar no-print">
     <div class="breadcrumb">
       <a routerLink="/sales" class="breadcrumb-link">ประวัติการขาย</a>
       <span class="breadcrumb-sep">/</span>
@@ -19,12 +19,12 @@
   </div>
 
   <!-- Feedback Alert -->
-  <div *ngIf="feedback()" class="alert-box" [class.alert-success]="feedback()?.type === 'success'" [class.alert-error]="feedback()?.type === 'error'">
+  <div *ngIf="feedback()" class="alert-box no-print" [class.alert-success]="feedback()?.type === 'success'" [class.alert-error]="feedback()?.type === 'error'">
     <span>{{ feedback()?.text }}</span>
     <button type="button" (click)="feedback.set(null)" class="alert-close">&times;</button>
   </div>
 
-  <div *ngIf="saleService.selectedSale() as so" class="content-layout">
+  <div *ngIf="saleService.selectedSale() as so" class="content-layout no-print">
     <!-- Main Column -->
     <div class="main-column">
       <!-- Hero Card -->
@@ -153,78 +153,130 @@
     </div>
   </div>
 
-  <!-- Printable Tax Invoice / Sales Receipt Slip (A4) -->
-  <div *ngIf="saleService.selectedSale() as so" class="printable-receipt">
-    <div class="print-header">
-      <div>
-        <h1 class="print-store-name">MUE2MUEDEE — มือสองมือดี</h1>
-        <p class="print-store-sub">ระบบบริหารและจำหน่ายกล้องและอุปกรณ์ถ่ายภาพมือสอง</p>
+  <!-- Printable Tax Invoice / Sales Receipt Slip (A4 Classic Formal) -->
+  <div *ngIf="saleService.selectedSale() as so" class="pdf-sheet">
+    <div class="pdf-header">
+      <div class="pdf-store-brand">
+        <img *ngIf="storeHeader().logoUrl; else saleLogoFallback" [src]="storeHeader().logoUrl" [alt]="storeHeader().name" class="pdf-store-logo-img" />
+        <ng-template #saleLogoFallback>
+          <div class="pdf-store-logo">{{ storeHeader().initials }}</div>
+        </ng-template>
+        <div>
+          <h1 class="pdf-store-name">{{ storeHeader().name }}</h1>
+          <p class="pdf-store-meta">
+            <span *ngIf="storeHeader().metaLine1">{{ storeHeader().metaLine1 }}<br /></span>
+            <span *ngIf="storeHeader().metaLine2">{{ storeHeader().metaLine2 }}</span>
+            <span *ngIf="!storeHeader().metaLine1 && !storeHeader().metaLine2">ระบบบริหารและจำหน่ายกล้องและอุปกรณ์ถ่ายภาพมือสอง</span>
+          </p>
+        </div>
       </div>
-      <div class="print-doc-meta">
-        <h2 class="print-doc-title">ใบเสร็จรับเงิน / ใบส่งมอบสินค้า</h2>
-        <div class="print-doc-no">เลขที่บิล: <strong>{{ so.saleNumber }}</strong></div>
-        <div class="print-doc-date">วันที่: {{ so.saleDate | date:'d MMMM yyyy HH:mm' }}</div>
+      <div class="pdf-title-block">
+        <span class="pdf-type-pill">ใบเสร็จรับเงิน / ใบรับประกัน</span>
+        <h2 class="pdf-title">ใบส่งมอบสินค้ามือสอง</h2>
+        <div class="pdf-meta-line">เลขที่บิล: <strong class="pdf-mono">{{ so.saleNumber }}</strong></div>
+        <div class="pdf-meta-line">วันที่: {{ so.saleDate | date:'d MMMM yyyy HH:mm' }}</div>
       </div>
     </div>
 
-    <div class="print-customer-box">
-      <div>ลูกค้าผู้ซื้อ: <strong>{{ so.customerName || 'ลูกค้าหน้าร้าน (Walk-in)' }}</strong></div>
-      <div *ngIf="so.customerPhone">เบอร์โทรศัพท์: <strong>{{ so.customerPhone }}</strong></div>
-      <div>พนักงานผู้ขาย: <strong>{{ so.createdBy }}</strong></div>
+    <div class="pdf-info-grid-2">
+      <div class="pdf-info-box">
+        <div class="pdf-info-title">ข้อมูลลูกค้าผู้ซื้อ (Customer)</div>
+        <div class="pdf-info-row">ชื่อ-สกุล: <strong>{{ so.customerName || 'ลูกค้าหน้าร้าน (Walk-in)' }}</strong></div>
+        <div class="pdf-info-row" *ngIf="so.customerPhone">เบอร์โทรศัพท์: <strong>{{ so.customerPhone }}</strong></div>
+      </div>
+      <div class="pdf-info-box">
+        <div class="pdf-info-title">ข้อมูลการขาย (Order Info)</div>
+        <div class="pdf-info-row">พนักงานผู้ขาย: <strong>{{ so.createdBy }}</strong></div>
+        <div class="pdf-info-row">สถานะบิล: <strong>{{ so.statusName }}</strong></div>
+      </div>
     </div>
 
-    <table class="print-table">
+    <table class="pdf-table">
       <thead>
         <tr>
-          <th>ลำดับ</th>
+          <th class="text-center" style="width: 34px;">#</th>
           <th>รายการสินค้า / รุ่น</th>
-          <th>Serial Number</th>
-          <th>สภาพ</th>
-          <th>รับประกันร้าน</th>
-          <th class="text-right">จำนวนเงิน (บาท)</th>
+          <th style="width: 105px;">Serial Number</th>
+          <th class="text-center" style="width: 50px;">เกรด</th>
+          <th class="text-center" style="width: 72px;">รับประกัน</th>
+          <th class="text-right" style="width: 82px;">ราคาตั้ง</th>
+          <th class="text-right" style="width: 88px;">ยอดสุทธิ</th>
         </tr>
       </thead>
       <tbody>
         <tr *ngFor="let item of so.items; let i = index">
           <td class="text-center">{{ i + 1 }}</td>
-          <td><strong>{{ item.productModelName }}</strong></td>
-          <td class="font-mono">{{ item.serialNumber }}</td>
-          <td class="text-center">เกรด {{ item.conditionGradeCode }}</td>
+          <td>
+            <strong>{{ item.productModelName }}</strong>
+            <div class="pdf-sub-text pdf-mono">SKU: {{ item.sku }}</div>
+          </td>
+          <td class="pdf-mono font-bold">{{ item.serialNumber }}</td>
+          <td class="text-center"><span class="pdf-grade-tag">{{ item.conditionGradeCode }}</span></td>
           <td class="text-center">{{ item.warrantyDays }} วัน</td>
-          <td class="text-right font-mono font-bold">฿{{ item.subTotal | number:'1.2-2' }}</td>
+          <td class="text-right pdf-mono">฿{{ item.unitPrice | number:'1.2-2' }}</td>
+          <td class="text-right pdf-mono font-bold">฿{{ item.subTotal | number:'1.2-2' }}</td>
         </tr>
       </tbody>
-      <tfoot>
-        <tr>
-          <td colspan="5" class="text-right font-bold">ยอดขายสุทธิทั้งสิ้น:</td>
-          <td class="text-right font-bold print-total font-mono">฿{{ so.netAmount | number:'1.2-2' }}</td>
-        </tr>
-      </tfoot>
     </table>
 
-    <div class="print-warranty-notice">
-      <strong>เงื่อนไขการรับประกันสินค้ามือสอง:</strong>
-      <p>
-        สินค้ารายการข้างต้นได้รับการตรวจเช็คสภาพการใช้งานเรียบร้อยแล้ว ร้านมือสองมือดีรับประกันการใช้งานปกติตามระยะเวลาที่ระบุข้างต้นนับจากวันส่งมอบ (ไม่รวมกรณีตกกระแทก ตกน้ำ แกะซ่อมแซมเอง หรือใช้งานผิดประเภท)
-      </p>
+    <div class="pdf-bottom-split">
+      <div>
+        <div class="pdf-info-box">
+          <div class="pdf-info-title">รายละเอียดการรับชำระเงิน (Payments)</div>
+          <div *ngFor="let p of so.payments" class="pdf-info-row">
+            {{ p.paidAt | date:'d MMM yyyy HH:mm' }} • <strong>{{ p.paymentMethodName }}</strong>
+            <span *ngIf="p.referenceNumber"> (Ref: <span class="pdf-mono">{{ p.referenceNumber }}</span>)</span>
+            — <strong class="pdf-mono">฿{{ p.amount | number:'1.2-2' }}</strong>
+          </div>
+          <div *ngIf="!so.payments.length" class="pdf-info-row">- ไม่มีข้อมูลการชำระเงิน -</div>
+        </div>
+        <div class="pdf-baht-bar">
+          ตัวอักษร: <strong>({{ toThaiBahtText(so.netAmount) }})</strong>
+        </div>
+      </div>
+
+      <div class="pdf-totals-box">
+        <div class="pdf-total-line">
+          <span>ยอดรวมสินค้า</span>
+          <span class="pdf-mono">฿{{ so.totalAmount | number:'1.2-2' }}</span>
+        </div>
+        <div class="pdf-total-line">
+          <span>ส่วนลดรวม</span>
+          <span class="pdf-mono">-฿{{ so.discountAmount | number:'1.2-2' }}</span>
+        </div>
+        <div class="pdf-total-line grand">
+          <span>ยอดขายสุทธิทั้งสิ้น</span>
+          <span class="pdf-mono">฿{{ so.netAmount | number:'1.2-2' }}</span>
+        </div>
+      </div>
     </div>
 
-    <div class="print-signatures">
-      <div class="sign-block">
-        <div class="sign-line"></div>
-        <div>ลงชื่อ ................................................................ ผู้รับมอบสินค้า</div>
-        <div class="sign-sub">({{ so.customerName || 'ลูกค้าผู้ซื้อ' }})</div>
+    <div class="pdf-notice-box">
+      <strong>เงื่อนไขการรับประกันสินค้ามือสอง (Warranty Terms)</strong>
+      สินค้ารายการข้างต้นได้รับการตรวจเช็คสภาพการใช้งานเรียบร้อยแล้ว ร้านรับประกันการใช้งานปกติตามระยะเวลาที่ระบุข้างต้นนับจากวันส่งมอบ (ไม่รวมกรณีตกกระแทก ตกน้ำ ชื้น/ราขึ้นภายหลัง แกะซ่อมแซมเอง ใช้งานผิดประเภท หรือวอยด์รับประกันฉีกขาด)
+    </div>
+
+    <div class="pdf-signatures">
+      <div>
+        <div class="pdf-sign-line"></div>
+        <div>ลงชื่อ ....................................................... ผู้รับมอบสินค้า</div>
+        <div class="pdf-sub-text">({{ so.customerName || 'ลูกค้าผู้ซื้อ' }})</div>
       </div>
-      <div class="sign-block">
-        <div class="sign-line"></div>
-        <div>ลงชื่อ ................................................................ ผู้ส่งมอบสินค้า / ร้านค้า</div>
-        <div class="sign-sub">({{ so.createdBy }})</div>
+      <div>
+        <div class="pdf-sign-line"></div>
+        <div>ลงชื่อ ....................................................... ผู้ส่งมอบสินค้า / ร้านค้า</div>
+        <div class="pdf-sub-text">({{ storeHeader().name }})</div>
       </div>
+    </div>
+
+    <div class="pdf-footer">
+      <span>MUE2MUEDEE POS &amp; Inventory System</span>
+      <span>เอกสารอ้างอิง {{ so.saleNumber }}</span>
     </div>
   </div>
 
   <!-- Cancel / Void Modal -->
-  <div *ngIf="showCancelModal()" class="modal-backdrop">
+  <div *ngIf="showCancelModal()" class="modal-backdrop no-print">
     <div class="modal-dialog">
       <div class="modal-header">
         <h3 class="modal-title text-rose-600">ยกเลิกรายการขาย (Void Sale)</h3>

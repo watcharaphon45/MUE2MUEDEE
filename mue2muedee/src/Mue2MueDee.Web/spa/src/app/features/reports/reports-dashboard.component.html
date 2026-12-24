@@ -1,4 +1,5 @@
 <div class="space-y-6">
+  <div class="space-y-6 no-print">
   <!-- Page Header -->
   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
     <div>
@@ -99,6 +100,12 @@
                   class="px-3.5 h-[38px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
             <span class="material-icons-outlined text-sm">download</span>
             <span>ส่งออก CSV</span>
+          </button>
+
+          <button type="button" (click)="printCurrentReport()" title="พิมพ์รายงานยอดขาย (A4 PDF)"
+                  class="px-3.5 h-[38px] rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
+            <span class="material-icons-outlined text-sm">print</span>
+            <span>พิมพ์ PDF</span>
           </button>
         </div>
       </div>
@@ -416,7 +423,7 @@
             <p class="text-xs text-slate-500">สินค้าในคลังเรียงตามอายุสต็อกมากไปหาน้อย พร้อมราคาแนะนำหลังหักส่วนลดตามอายุ</p>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs text-slate-500">กรอง:</span>
             <button (click)="selectedAgingBucket.set('all')" 
                     class="px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer"
@@ -432,6 +439,11 @@
                     class="px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer"
                     [ngClass]="selectedAgingBucket() === 'over90' ? 'bg-rose-600 text-slate-800' : 'bg-slate-100 text-slate-600'">
               เงินจม >90 วัน
+            </button>
+            <button type="button" (click)="printCurrentReport()" title="พิมพ์รายงานอายุสต็อก (A4 PDF)"
+                    class="ml-1 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer">
+              <span class="material-icons-outlined text-sm">print</span>
+              <span>พิมพ์ PDF</span>
             </button>
           </div>
         </div>
@@ -779,6 +791,250 @@
           </table>
         </div>
         <app-table-pagination #topItemsPager [items]="reportsService.storefrontReport()?.topViewedItems ?? []" label="สินค้าที่ถูกเข้าชม"></app-table-pagination>
+      </div>
+    </div>
+  }
+  </div>
+
+  <!-- PRINTABLE PDF: SALES & PROFIT REPORT (A4 Classic Formal) -->
+  @if (activeTab() === 'sales' && reportsService.salesReport(); as report) {
+    <div class="pdf-sheet">
+      <div class="pdf-header">
+        <div class="pdf-store-brand">
+          @if (storeHeader().logoUrl) {
+            <img [src]="storeHeader().logoUrl" [alt]="storeHeader().name" class="pdf-store-logo-img" />
+          } @else {
+            <div class="pdf-store-logo">{{ storeHeader().initials }}</div>
+          }
+          <div>
+            <h1 class="pdf-store-name">{{ storeHeader().name }}</h1>
+            <p class="pdf-store-meta">
+              @if (storeHeader().metaLine1) { {{ storeHeader().metaLine1 }}<br /> }
+              @if (storeHeader().metaLine2) { {{ storeHeader().metaLine2 }} }
+              @if (!storeHeader().metaLine1 && !storeHeader().metaLine2) { รายงานวิเคราะห์ยอดขายและผลกำไร }
+            </p>
+          </div>
+        </div>
+        <div class="pdf-title-block">
+          <span class="pdf-type-pill">รายงานสรุปยอดขาย &amp; กำไร</span>
+          <h2 class="pdf-title">Sales Performance Report</h2>
+          <div class="pdf-meta-line">ช่วงวันที่: <strong>{{ startDateInput || '-' }} ถึง {{ endDateInput || '-' }}</strong></div>
+          <div class="pdf-meta-line">พิมพ์เมื่อ: {{ printNow() | date:'d MMM yyyy, HH:mm' }}</div>
+        </div>
+      </div>
+
+      <div class="pdf-kpi-grid-4">
+        <div class="pdf-kpi-card">
+          <div class="pdf-kpi-label">ยอดขายสุทธิ (Net Sales)</div>
+          <div class="pdf-kpi-value pdf-mono">฿{{ report.summary.totalNetSales | number:'1.2-2' }}</div>
+        </div>
+        <div class="pdf-kpi-card">
+          <div class="pdf-kpi-label">จำนวนบิล / ชิ้นสินค้า</div>
+          <div class="pdf-kpi-value pdf-mono">{{ report.summary.orderCount }} บิล ({{ report.summary.itemsSoldCount }} ชิ้น)</div>
+        </div>
+        <div class="pdf-kpi-card">
+          <div class="pdf-kpi-label">ต้นทุนขายรวม (COGS)</div>
+          <div class="pdf-kpi-value pdf-mono">
+            @if (report.summary.isFinancialVisible && report.summary.totalCost !== null && report.summary.totalCost !== undefined) {
+              ฿{{ report.summary.totalCost | number:'1.2-2' }}
+            } @else {
+              -
+            }
+          </div>
+        </div>
+        <div class="pdf-kpi-card">
+          <div class="pdf-kpi-label">กำไรขั้นต้น / Margin</div>
+          <div class="pdf-kpi-value pdf-mono">
+            @if (report.summary.isFinancialVisible && report.summary.totalGrossProfit !== null && report.summary.totalGrossProfit !== undefined) {
+              ฿{{ report.summary.totalGrossProfit | number:'1.0-0' }} ({{ report.summary.averageMarginPercentage ?? 0 }}%)
+            } @else {
+              -
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (report.paymentBreakdown.length) {
+        <div class="pdf-info-box" style="margin-bottom: 12px;">
+          <div class="pdf-info-title">สัดส่วนยอดขายตามช่องทางชำระเงิน</div>
+          <div class="pdf-info-row">
+            @for (p of report.paymentBreakdown; track p.method; let last = $last) {
+              <span><strong>{{ p.methodName }}:</strong> <span class="pdf-mono">฿{{ p.totalAmount | number:'1.0-0' }}</span> ({{ p.percentage }}%)</span>@if (!last) { <span> &nbsp;|&nbsp; </span> }
+            }
+          </div>
+        </div>
+      }
+
+      <table class="pdf-table">
+        <thead>
+          <tr>
+            <th style="width: 92px;">เลขที่บิล</th>
+            <th style="width: 82px;">วันที่ขาย</th>
+            <th>ลูกค้า</th>
+            <th class="text-center" style="width: 48px;">ชิ้น</th>
+            <th>ช่องทางชำระเงิน</th>
+            <th class="text-right" style="width: 86px;">ยอดสุทธิ</th>
+            @if (report.summary.isFinancialVisible) {
+              <th class="text-right" style="width: 80px;">กำไร</th>
+              <th class="text-right" style="width: 52px;">Margin</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of report.orders; track o.orderId) {
+            <tr>
+              <td class="pdf-mono font-bold">{{ o.orderNumber }}</td>
+              <td>{{ o.orderDate | date:'d MMM yy' }}</td>
+              <td>{{ o.customerName || 'ลูกค้าหน้าร้าน' }}</td>
+              <td class="text-center pdf-mono">{{ o.itemCount }}</td>
+              <td>{{ o.paymentMethods || '-' }}</td>
+              <td class="text-right pdf-mono font-bold">฿{{ o.netAmount | number:'1.2-2' }}</td>
+              @if (report.summary.isFinancialVisible) {
+                <td class="text-right pdf-mono">฿{{ (o.grossProfit ?? 0) | number:'1.0-0' }}</td>
+                <td class="text-right pdf-mono">{{ o.marginPercentage ?? 0 }}%</td>
+              }
+            </tr>
+          }
+          @if (!report.orders.length) {
+            <tr>
+              <td [attr.colspan]="report.summary.isFinancialVisible ? 8 : 6" class="text-center">ไม่มีรายการขายในช่วงวันที่ที่เลือก</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" class="text-right">รวมทั้งหมด ({{ report.summary.orderCount }} บิล):</td>
+            <td class="text-right pdf-mono">฿{{ report.summary.totalNetSales | number:'1.2-2' }}</td>
+            @if (report.summary.isFinancialVisible) {
+              <td class="text-right pdf-mono">฿{{ (report.summary.totalGrossProfit ?? 0) | number:'1.0-0' }}</td>
+              <td class="text-right pdf-mono">{{ report.summary.averageMarginPercentage ?? 0 }}%</td>
+            }
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="pdf-footer">
+        <span>MUE2MUEDEE Analytics Report</span>
+        <span>{{ storeHeader().name }} • {{ printNow() | date:'d/MM/yyyy HH:mm' }}</span>
+      </div>
+    </div>
+  }
+
+  <!-- PRINTABLE PDF: STOCK AGING REPORT (A4 Classic Formal) -->
+  @if (activeTab() === 'aging' && reportsService.stockAgingReport(); as aging) {
+    <div class="pdf-sheet">
+      <div class="pdf-header">
+        <div class="pdf-store-brand">
+          @if (storeHeader().logoUrl) {
+            <img [src]="storeHeader().logoUrl" [alt]="storeHeader().name" class="pdf-store-logo-img" />
+          } @else {
+            <div class="pdf-store-logo">{{ storeHeader().initials }}</div>
+          }
+          <div>
+            <h1 class="pdf-store-name">{{ storeHeader().name }}</h1>
+            <p class="pdf-store-meta">
+              @if (storeHeader().metaLine1) { {{ storeHeader().metaLine1 }}<br /> }
+              @if (storeHeader().metaLine2) { {{ storeHeader().metaLine2 }} }
+              @if (!storeHeader().metaLine1 && !storeHeader().metaLine2) { รายงานวิเคราะห์สินค้าค้างสต็อก (Stock Aging Analysis) }
+            </p>
+          </div>
+        </div>
+        <div class="pdf-title-block">
+          <span class="pdf-type-pill">รายงานอายุสต็อก &amp; เงินจม</span>
+          <h2 class="pdf-title">Stock Aging Report</h2>
+          <div class="pdf-meta-line">ข้อมูล ณ วันที่: <strong>{{ printNow() | date:'d MMM yyyy, HH:mm' }}</strong></div>
+          <div class="pdf-meta-line">ตัวกรอง: {{ selectedAgingBucket() === 'all' ? 'ทั้งหมด' : (selectedAgingBucket() === 'over60' ? 'ค้าง > 60 วัน' : 'เงินจม > 90 วัน') }}</div>
+        </div>
+      </div>
+
+      <div class="pdf-kpi-grid-4">
+        <div class="pdf-kpi-card">
+          <div class="pdf-kpi-label">สินค้าพร้อมขายในคลัง</div>
+          <div class="pdf-kpi-value pdf-mono">{{ aging.totalItemsInStock }} ชิ้น</div>
+        </div>
+        <div class="pdf-kpi-card">
+          <div class="pdf-kpi-label">มูลค่าราคาขายรวม</div>
+          <div class="pdf-kpi-value pdf-mono">฿{{ aging.totalSalesValue | number:'1.0-0' }}</div>
+        </div>
+        <div class="pdf-kpi-card">
+          <div class="pdf-kpi-label">ทุนจมในคลังรวม</div>
+          <div class="pdf-kpi-value pdf-mono">
+            @if (aging.isFinancialVisible && aging.totalCostValue !== null && aging.totalCostValue !== undefined) {
+              ฿{{ aging.totalCostValue | number:'1.0-0' }}
+            } @else {
+              -
+            }
+          </div>
+        </div>
+        <div class="pdf-kpi-card">
+          <div class="pdf-kpi-label">เงินจมค้าง &gt; 90 วัน</div>
+          <div class="pdf-kpi-value pdf-mono">
+            @if (aging.isFinancialVisible && aging.deadCapitalCostValue !== null && aging.deadCapitalCostValue !== undefined) {
+              ฿{{ aging.deadCapitalCostValue | number:'1.0-0' }}
+            } @else {
+              -
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (aging.buckets.length) {
+        <div class="pdf-info-box" style="margin-bottom: 12px;">
+          <div class="pdf-info-title">สรุปช่วงอายุสต็อก (Aging Buckets)</div>
+          <div class="pdf-info-row">
+            @for (b of aging.buckets; track b.bucketKey; let last = $last) {
+              <span><strong>{{ b.label }}:</strong> {{ b.count }} ชิ้น (<span class="pdf-mono">฿{{ b.totalSalesValue | number:'1.0-0' }}</span>)</span>@if (!last) { <span> &nbsp;|&nbsp; </span> }
+            }
+          </div>
+        </div>
+      }
+
+      <table class="pdf-table">
+        <thead>
+          <tr>
+            <th style="width: 98px;">SKU / Serial</th>
+            <th>รุ่นสินค้า</th>
+            <th class="text-center" style="width: 44px;">เกรด</th>
+            <th style="width: 78px;">รับเข้า</th>
+            <th class="text-center" style="width: 60px;">อายุ (วัน)</th>
+            @if (aging.isFinancialVisible) {
+              <th class="text-right" style="width: 80px;">ต้นทุนจริง</th>
+            }
+            <th class="text-right" style="width: 80px;">ราคาขาย</th>
+            <th class="text-right" style="width: 86px;">ราคาแนะนำ</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of getFilteredAgingItems(); track item.inventoryItemId) {
+            <tr>
+              <td class="pdf-mono font-bold">
+                {{ item.sku }}
+                @if (item.serialNumber) {
+                  <div class="pdf-sub-text">{{ item.serialNumber }}</div>
+                }
+              </td>
+              <td>{{ item.brandName }} {{ item.modelName }}</td>
+              <td class="text-center"><span class="pdf-grade-tag">{{ item.conditionGrade }}</span></td>
+              <td>{{ item.receivedAt | date:'d MMM yy' }}</td>
+              <td class="text-center pdf-mono font-bold">{{ item.daysInStock }}</td>
+              @if (aging.isFinancialVisible) {
+                <td class="text-right pdf-mono">฿{{ item.actualCost | number:'1.0-0' }}</td>
+              }
+              <td class="text-right pdf-mono">฿{{ item.currentSellingPrice | number:'1.0-0' }}</td>
+              <td class="text-right pdf-mono font-bold">฿{{ item.recommendedClearancePrice | number:'1.0-0' }}</td>
+            </tr>
+          }
+          @if (!getFilteredAgingItems().length) {
+            <tr>
+              <td [attr.colspan]="aging.isFinancialVisible ? 8 : 7" class="text-center">ไม่มีสินค้าในเงื่อนไขที่เลือก</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <div class="pdf-footer">
+        <span>MUE2MUEDEE Stock Aging Snapshot</span>
+        <span>{{ storeHeader().name }} • {{ printNow() | date:'d/MM/yyyy HH:mm' }}</span>
       </div>
     </div>
   }

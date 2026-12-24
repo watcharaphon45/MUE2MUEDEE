@@ -1,4 +1,5 @@
 <div class="detail-container">
+  <div class="no-print">
   <!-- Top Navigation & Breadcrumb -->
   <div class="top-bar">
     <div class="breadcrumb">
@@ -7,6 +8,9 @@
       <span class="breadcrumb-current">{{ inventoryService.selectedItem()?.sku || 'กำลังโหลด...' }}</span>
     </div>
     <div class="action-buttons">
+      <button type="button" class="btn-secondary" (click)="printConditionSheet()" title="พิมพ์ใบตรวจสภาพสินค้า (A4 PDF)">
+        🖨️ พิมพ์ใบตรวจสภาพ (PDF)
+      </button>
       <button type="button" class="btn-secondary" (click)="showStickerModal.set(true)" title="ออกแบบและพิมพ์ป้ายสติ๊กเกอร์บาร์โค้ด">
         🏷️ พิมพ์ป้ายบาร์โค้ด
       </button>
@@ -803,4 +807,94 @@
     [isOpen]="showStickerModal()"
     (closeModal)="showStickerModal.set(false)"
   ></app-sticker-designer-modal>
+  </div>
+
+  <!-- Printable Inventory QC Sheet (A4 Classic Formal, NO cost/margin fields) -->
+  <div *ngIf="inventoryService.selectedItem() as item" class="pdf-sheet">
+    <div class="pdf-header">
+      <div class="pdf-store-brand">
+        <img *ngIf="storeHeader().logoUrl; else invLogoFallback" [src]="storeHeader().logoUrl" [alt]="storeHeader().name" class="pdf-store-logo-img" />
+        <ng-template #invLogoFallback>
+          <div class="pdf-store-logo">{{ storeHeader().initials }}</div>
+        </ng-template>
+        <div>
+          <h1 class="pdf-store-name">{{ storeHeader().name }}</h1>
+          <p class="pdf-store-meta">
+            <span *ngIf="storeHeader().metaLine1">{{ storeHeader().metaLine1 }}<br /></span>
+            <span *ngIf="storeHeader().metaLine2">{{ storeHeader().metaLine2 }}</span>
+            <span *ngIf="!storeHeader().metaLine1 && !storeHeader().metaLine2">ระบบคลังและตรวจเช็คสภาพสินค้ามือสอง</span>
+          </p>
+        </div>
+      </div>
+      <div class="pdf-title-block">
+        <span class="pdf-type-pill">ใบตรวจสภาพสินค้า (QC Sheet)</span>
+        <h2 class="pdf-title">ข้อมูลและสภาพสินค้าในคลัง</h2>
+        <div class="pdf-meta-line">SKU: <strong class="pdf-mono">{{ item.sku }}</strong></div>
+        <div class="pdf-meta-line">รับเข้าเมื่อ: {{ item.receivedAt | date:'d MMMM yyyy HH:mm' }}</div>
+      </div>
+    </div>
+
+    <div class="pdf-info-grid-2">
+      <div class="pdf-info-box">
+        <div class="pdf-info-title">ข้อมูลตัวเครื่อง / รุ่นสินค้า</div>
+        <div class="pdf-info-row">สินค้า: <strong>{{ item.brandName }} {{ item.productModelName }}</strong></div>
+        <div class="pdf-info-row">รหัสรุ่น: <span class="pdf-mono">{{ item.productCode }}</span> • หมวดหมู่: {{ item.categoryName }}</div>
+        <div class="pdf-info-row">Serial Number: <strong class="pdf-mono">{{ item.serialNumber }}</strong></div>
+        <div class="pdf-info-row">เกรดสภาพ: <span class="pdf-grade-tag">เกรด {{ item.conditionGradeCode }}</span> ({{ item.conditionGradeName }})</div>
+      </div>
+      <div class="pdf-info-box">
+        <div class="pdf-info-title">การใช้งาน &amp; ราคาจำหน่ายหน้าร้าน</div>
+        <div class="pdf-info-row">จำนวนชัตเตอร์: <strong class="pdf-mono">{{ item.shutterCount != null ? (item.shutterCount | number) + ' ครั้ง' : '-' }}</strong></div>
+        <div class="pdf-info-row">สถานะปัจจุบัน: <strong>{{ item.statusName }}</strong></div>
+        <div class="pdf-info-row">อายุสินค้าในคลัง: <strong>{{ item.stockAgeDays }} วัน</strong></div>
+        <div class="pdf-info-row">ราคาขายตั้งหน้าร้าน: <strong class="pdf-mono" style="font-size: 12px;">฿{{ item.sellingPrice | number:'1.2-2' }}</strong></div>
+      </div>
+    </div>
+
+    <table class="pdf-table">
+      <thead>
+        <tr>
+          <th style="width: 180px;">หัวข้อตรวจเช็ค / รายละเอียด</th>
+          <th>รายละเอียดที่บันทึกไว้ในระบบ</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>อุปกรณ์ที่มาด้วย (Accessories)</strong></td>
+          <td>{{ item.accessories || '-' }}</td>
+        </tr>
+        <tr>
+          <td><strong>อาการตำหนิ (Defects)</strong></td>
+          <td>{{ item.defects || 'ไม่มีตำหนิสำคัญ' }}</td>
+        </tr>
+        <tr *ngIf="item.notes">
+          <td><strong>หมายเหตุเพิ่มเติม (Notes)</strong></td>
+          <td>{{ item.notes }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="pdf-notice-box">
+      <strong>หมายเหตุสำหรับลูกค้าและเจ้าหน้าที่หน้าร้าน</strong>
+      เอกสารฉบับนี้ใช้ยืนยันข้อมูลสินค้าและผลการตรวจสภาพก่อนวางจำหน่าย (ไม่แสดงข้อมูลต้นทุนรับซื้อของร้าน)
+    </div>
+
+    <div class="pdf-signatures">
+      <div>
+        <div class="pdf-sign-line"></div>
+        <div>ลงชื่อ ....................................................... ช่างผู้ตรวจเช็ค</div>
+        <div class="pdf-sub-text">(เจ้าหน้าที่คลังสินค้า)</div>
+      </div>
+      <div>
+        <div class="pdf-sign-line"></div>
+        <div>ลงชื่อ ....................................................... ผู้อนุมัติวางขาย</div>
+        <div class="pdf-sub-text">({{ storeHeader().name }})</div>
+      </div>
+    </div>
+
+    <div class="pdf-footer">
+      <span>MUE2MUEDEE Inventory QC Record</span>
+      <span>SKU: {{ item.sku }} • S/N: {{ item.serialNumber }}</span>
+    </div>
+  </div>
 </div>

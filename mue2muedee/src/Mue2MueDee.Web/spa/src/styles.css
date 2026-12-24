@@ -50,3 +50,333 @@ body table.app-table :is(.item-title, .item-cell-title, .item-title-bold, .custo
   body .app-table-scroll > table.app-table { width: 100%; min-width: 0; }
   body .app-table-scroll > table.app-table :is(th, td) { white-space: normal; }
 }
+
+/* =====================================================================
+   A4 PDF PRINT SYSTEM — Classic Formal Theme (แบบที่ 2)
+   ===================================================================== */
+.pdf-sheet {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm 14mm;
+}
+
+@media print {
+  app-main-layout aside.layout-sidebar,
+  app-main-layout header,
+  app-notification-toast,
+  app-global-loading,
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  app-main-layout,
+  app-main-layout > div,
+  app-main-layout main {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    display: block !important;
+  }
+
+  .pdf-sheet {
+    display: flex !important;
+    flex-direction: column;
+    width: 100%;
+    color: #111827;
+    background: #ffffff;
+    font-size: 10.5px;
+    line-height: 1.48;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .pdf-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 2px solid #000000;
+  }
+
+  .pdf-store-brand {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .pdf-store-logo {
+    width: 42px;
+    height: 42px;
+    border-radius: 2px;
+    background: #111827;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .pdf-store-logo-img {
+    width: 42px;
+    height: 42px;
+    border-radius: 2px;
+    border: 1px solid #9ca3af;
+    object-fit: contain;
+    background: #ffffff;
+    flex-shrink: 0;
+  }
+
+  .pdf-store-name {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #000000;
+  }
+
+  .pdf-store-meta {
+    margin: 2px 0 0;
+    font-size: 9.5px;
+    color: #374151;
+    line-height: 1.4;
+  }
+
+  .pdf-title-block {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .pdf-type-pill {
+    display: inline-block;
+    background: #f3f4f6;
+    color: #111827;
+    border: 1px solid #9ca3af;
+    border-radius: 2px;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    margin-bottom: 4px;
+  }
+
+  .pdf-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #000000;
+  }
+
+  .pdf-meta-line {
+    font-size: 10px;
+    color: #374151;
+    margin-top: 2px;
+  }
+
+  .pdf-mono {
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+  }
+
+  .pdf-sub-text {
+    font-size: 9px;
+    color: #4b5563;
+  }
+
+  .pdf-info-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .pdf-info-box {
+    background: #f9fafb;
+    border: 1px solid #4b5563;
+    border-radius: 2px;
+    padding: 8px 10px;
+  }
+
+  .pdf-info-title {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #111827;
+    border-bottom: 1px solid #d1d5db;
+    padding-bottom: 3px;
+    margin-bottom: 5px;
+    letter-spacing: 0.03em;
+  }
+
+  .pdf-info-row {
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+
+  .pdf-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12px;
+    font-size: 10px;
+  }
+
+  .pdf-table th {
+    background: #e5e7eb;
+    color: #111827;
+    border-top: 1px solid #4b5563;
+    border-bottom: 1.5px solid #000000;
+    padding: 6px 7px;
+    text-align: left;
+    font-weight: 700;
+    font-size: 9.5px;
+  }
+
+  .pdf-table td {
+    padding: 6px 7px;
+    border-bottom: 1px solid #d1d5db;
+    vertical-align: top;
+  }
+
+  .pdf-table tr {
+    page-break-inside: avoid;
+  }
+
+  .pdf-table tfoot td {
+    border-top: 1.5px solid #000000;
+    border-bottom: 1.5px solid #000000;
+    background: #f3f4f6;
+    font-weight: 700;
+    padding: 7px;
+  }
+
+  .pdf-grade-tag {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 2px;
+    border: 1px solid #4b5563;
+    background: #f9fafb;
+    font-weight: 700;
+    font-size: 9.5px;
+  }
+
+  .pdf-kpi-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .pdf-kpi-card {
+    background: #f9fafb;
+    border: 1px solid #4b5563;
+    border-top: 3px solid #111827;
+    border-radius: 2px;
+    padding: 7px 9px;
+  }
+
+  .pdf-kpi-label {
+    font-size: 9px;
+    color: #4b5563;
+    margin-bottom: 2px;
+  }
+
+  .pdf-kpi-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: #000000;
+  }
+
+  .pdf-bottom-split {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 10px;
+    margin-bottom: 12px;
+    align-items: start;
+    page-break-inside: avoid;
+  }
+
+  .pdf-totals-box {
+    border: 1px solid #4b5563;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .pdf-total-line {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 9px;
+    border-bottom: 1px solid #d1d5db;
+    font-size: 10px;
+  }
+
+  .pdf-total-line.grand {
+    background: #f3f4f6;
+    color: #000000;
+    font-weight: 700;
+    font-size: 11.5px;
+    border-bottom: none;
+  }
+
+  .pdf-baht-bar {
+    background: #f9fafb;
+    border: 1px solid #4b5563;
+    border-radius: 2px;
+    padding: 6px 9px;
+    font-size: 9.5px;
+    margin-top: 6px;
+  }
+
+  .pdf-notice-box {
+    border: 1px dashed #4b5563;
+    background: #f9fafb;
+    border-radius: 2px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    font-size: 9.5px;
+    line-height: 1.45;
+    page-break-inside: avoid;
+  }
+
+  .pdf-notice-box strong {
+    color: #000000;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .pdf-signatures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin-top: 18px;
+    padding-top: 12px;
+    text-align: center;
+    font-size: 10px;
+    page-break-inside: avoid;
+  }
+
+  .pdf-sign-line {
+    border-bottom: 1px dotted #4b5563;
+    height: 28px;
+    margin-bottom: 5px;
+  }
+
+  .pdf-footer {
+    margin-top: 12px;
+    padding-top: 6px;
+    border-top: 1px solid #9ca3af;
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.5px;
+    color: #4b5563;
+    page-break-inside: avoid;
+  }
+}

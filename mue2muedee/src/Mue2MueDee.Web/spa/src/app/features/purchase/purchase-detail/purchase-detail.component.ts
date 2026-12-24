@@ -14,6 +14,9 @@ import {
 } from '../../../shared/components';
 
 import { NotificationService } from '../../../core/notifications/notification.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { StoreService } from '../../store/store.service';
+import { formatStoreHeader, toThaiBahtText } from '../../../shared/utils/thai-baht-text';
 
 @Component({
   selector: 'app-purchase-detail',
@@ -34,9 +37,13 @@ import { NotificationService } from '../../../core/notifications/notification.se
 export class PurchaseDetailComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly dialogs = inject(ActionDialogService);
+  private readonly authService = inject(AuthService);
+  private readonly storeService = inject(StoreService);
   protected readonly purchaseService = inject(PurchaseService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  protected readonly toThaiBahtText = toThaiBahtText;
 
   poId = signal<string>('');
   showPaymentModal = signal<boolean>(false);
@@ -64,8 +71,17 @@ export class PurchaseDetailComponent implements OnInit {
     }
   }
 
+  storeHeader() {
+    return formatStoreHeader(
+      this.storeService.currentStoreDetails(),
+      this.authService.currentStore()?.storeName
+    );
+  }
+
   printReceipt(): void {
-    window.print();
+    this.storeService.ensureStoreDetailsLoaded().subscribe(() => {
+      setTimeout(() => window.print(), 50);
+    });
   }
 
   loadDetails(id: string): void {

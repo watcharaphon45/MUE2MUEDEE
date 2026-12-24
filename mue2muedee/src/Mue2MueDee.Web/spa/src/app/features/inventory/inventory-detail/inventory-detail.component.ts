@@ -25,6 +25,9 @@ import {
 import { StickerDesignerModalComponent } from '../sticker-designer-modal/sticker-designer-modal.component';
 
 import { NotificationService } from '../../../core/notifications/notification.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { StoreService } from '../../store/store.service';
+import { formatStoreHeader } from '../../../shared/utils/thai-baht-text';
 
 @Component({
   selector: 'app-inventory-detail',
@@ -48,8 +51,23 @@ import { NotificationService } from '../../../core/notifications/notification.se
 export class InventoryDetailComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly dialogs = inject(ActionDialogService);
+  private readonly authService = inject(AuthService);
+  private readonly storeService = inject(StoreService);
   protected readonly inventoryService = inject(InventoryService);
   private readonly route = inject(ActivatedRoute);
+
+  storeHeader() {
+    return formatStoreHeader(
+      this.storeService.currentStoreDetails(),
+      this.authService.currentStore()?.storeName
+    );
+  }
+
+  printConditionSheet(): void {
+    this.storeService.ensureStoreDetailsLoaded().subscribe(() => {
+      setTimeout(() => window.print(), 50);
+    });
+  }
 
   itemId = signal<string>('');
   activeTab = signal<'overview' | 'costs' | 'pricing' | 'timeline'>('overview');
