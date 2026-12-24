@@ -60,7 +60,7 @@ body table.app-table :is(.item-title, .item-cell-title, .item-title-bold, .custo
 
 @page {
   size: A4 portrait;
-  margin: 12mm 14mm;
+  margin: 0;
 }
 
 @media print {
@@ -76,9 +76,11 @@ body table.app-table :is(.item-title, .item-cell-title, .item-title-bold, .custo
   body,
   app-main-layout,
   app-main-layout > div,
-  app-main-layout main {
+  app-main-layout main,
+  .detail-container {
     height: auto !important;
     min-height: 0 !important;
+    max-width: 100% !important;
     overflow: visible !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -91,6 +93,8 @@ body table.app-table :is(.item-title, .item-cell-title, .item-title-bold, .custo
     display: flex !important;
     flex-direction: column;
     width: 100%;
+    padding: 12mm 14mm;
+    box-sizing: border-box;
     color: #111827;
     background: #ffffff;
     font-size: 10.5px;
